@@ -32,6 +32,27 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Bekleyen kuponlar: herkes görür; herkes sadece kendi kuponunu ekler, günceller, siler.
+    match /open/{fid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && fid.matches(request.auth.uid + '_.*')
+        && request.resource.data.name is string
+        && request.auth.token.email == request.resource.data.name.lower() + '@kupondefteri.app';
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Tepkiler: herkes görür; herkes sadece kendi tepkisini ekler/değiştirir/siler.
+    match /rx/{rid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && rid.matches('.*__' + request.auth.uid)
+        && request.resource.data.e in ['🔥', '😂', '👏', '😬', '💸'];
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
     // Cüzdan toplamları (yatırılan / çekilen / bakiye): herkes kendi satırını yazar, sadece yönetici okur.
     match /adm/{uid} {
       allow read: if request.auth != null && request.auth.token.email == 'alperakbyrk@kupondefteri.app';

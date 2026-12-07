@@ -292,13 +292,21 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .fcm.s-W{background:light-dark(#dcf3e5,#123824)}.fcm.s-W strong{color:var(--win)}.fcm.s-L{background:light-dark(#fbe1e1,#3d1a1a)}.fcm.s-L strong{color:var(--lose)}.fcm.s-I{opacity:.6}
 .fcf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px;color:#fff;background:var(--void)}
 .fc.tuttu .fcf{background:var(--win)}.fc.yatti .fcf{background:var(--lose)}
+.fc.bekliyor{border-color:var(--wait)}.fc.bekliyor .badge{color:var(--wait)}.fc.bekliyor .fcf{background:var(--bg);color:var(--ink)}
+.pn{background:none;border:0;padding:0;min-height:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.pn:hover{text-decoration-color:currentColor}
+.bdg{display:inline-block;margin-left:3px;font-size:15px;line-height:1;cursor:help}
+.cpy{display:block;width:calc(100% - 24px);margin:10px 12px 0;min-height:40px;background:var(--acc);color:#13260f;border:0}
+.rxb{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px 0}
+.rxb button{min-height:34px;padding:0 8px;border-radius:99px;font-size:14px;font-weight:600}
+.rxb button[aria-pressed=true]{background:light-dark(#eef8d0,#1d2a12);border-color:var(--pitch2)}
 .fcf span{display:block;font-size:12px;opacity:.85}.fcf b{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
 </style>
 <section class="wrap lbw" aria-labelledby="fdT">
  <div class="panel">
-  <div class="lbh"><h2 id="fdT">Sonuçlanan kuponlar</h2><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
+  <div class="lbh"><h2 id="fdT">Arkadaşların kuponları</h2><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="bekliyor" aria-pressed="false">Bekleyen</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
   <div class="feed" id="feed"><p class="fine">Yükleniyor…</p></div>
-  <p class="fine">Sonuçlanan kuponlar herkese görünür ve sonradan değiştirilemez. Kupon sonuçlanınca maç sonuçları da kilitlenir.</p>
+  <p class="fine">Kuponların herkese görünür. Bekleyen bir kuponu "Ben de oynadım" ile kendi kuponuna kopyalayabilirsin. Sonuçlanan kuponlar sonradan değiştirilemez. Bir isme tıklayınca o kişinin profili açılır.</p>
  </div>
 </section>
 
@@ -337,6 +345,20 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
  </div>
 </div>
 
+<style>
+.prof{position:fixed;inset:0;z-index:16;background:rgba(0,0,0,.5);display:grid;place-items:start center;padding:24px 12px;overflow-y:auto}
+.prof[hidden]{display:none}
+.prof .panel{width:min(760px,100%)}
+.prhd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.prhd h2{margin:0}
+.prb{display:grid;gap:6px;margin-bottom:14px;font-size:15px}
+.prh{font:700 20px/1.2 "Barlow Condensed",sans-serif;margin:16px 0 8px}
+.prc .fc{max-width:340px}
+.prof .ak b{font-size:24px}
+</style>
+<div class="prof" id="prof" role="dialog" aria-modal="true" aria-labelledby="prT" hidden>
+ <div class="panel"><div class="prhd"><h2 id="prT">Profil</h2><button type="button" id="prX">Kapat</button></div><div id="prB"></div></div>
+</div>
+
 <section class="wrap hist">
  <details class="panel" id="histBox">
   <summary>Cüzdan hareketleri</summary>
@@ -372,11 +394,13 @@ const EMAIL_DOMAIN='@kupondefteri.app';
 /* claude db arayüzüne benzer küçük sarmalayıcı */
 const wrapDoc=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
 const W={
- feed:(cb,err)=>onSnapshot(query(fsCol(fbDb,'feed'),orderBy('settledAt','desc'),limit(60)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err),
+ userFeed:async uid=>{const s=await getDocs(query(fsCol(fbDb,'feed'),where('uid','==',uid)));return s.docs.map(d=>({id:d.id,...d.data()}))},
+ rows:(p,cb,err)=>onSnapshot(fsCol(fbDb,p),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err),
+ feed:(cb,err)=>onSnapshot(query(fsCol(fbDb,'feed'),orderBy('settledAt','desc'),limit(300)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err),
  myFeedIds:async uid=>{const s=await getDocs(query(fsCol(fbDb,'feed'),where('uid','==',uid)));return new Set(s.docs.map(d=>d.id))},
  collection:p=>({doc:id=>({set:v=>setDoc(fsDoc(fbDb,p,id),v),delete:()=>deleteDoc(fsDoc(fbDb,p,id))}),
   onSnapshot:(cb,err)=>onSnapshot(fsCol(fbDb,p),s=>cb({docs:s.docs.map(wrapDoc),metadata:s.metadata}),err)}),
- doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),merge:v=>setDoc(fsDoc(fbDb,p),v,{merge:true}),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
+ doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),merge:v=>setDoc(fsDoc(fbDb,p),v,{merge:true}),delete:()=>deleteDoc(fsDoc(fbDb,p)),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
 };
 let authName=null;
 {
@@ -423,7 +447,7 @@ function render(){
  const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
  const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
  $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
- renderHist();renderSum();pushLb();syncFeed();pushAdm();
+ renderHist();renderSum();pushLb();syncFeed();pushAdm();syncOpen();
  const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
 }
 const PER=5;
@@ -473,8 +497,8 @@ function renderHist(){
 }
 
 /* ---- form ---- */
-function addRow(m={}){const d=document.createElement('div');d.className='mrow';d.innerHTML='<input class="rn" placeholder="Ev - Deplasman" aria-label="Maç" value="'+esc(m.n||'')+'"><input class="rp" placeholder="MS 1" aria-label="Tahmin" value="'+esc(m.p||'')+'"><input class="ro" inputmode="decimal" placeholder="1,85" aria-label="Oran" value="'+(m.o?od(m.o):'')+'"><button type="button" class="rx" aria-label="Maçı sil">×</button>';d.dataset.s=m.s||'B';$('#rows').append(d);calc()}
-function readForm(){const ms=[...document.querySelectorAll('#rows .mrow')].map(r=>({n:r.querySelector('.rn').value.trim(),p:r.querySelector('.rp').value.trim(),o:parse(r.querySelector('.ro').value),s:r.dataset.s||'B'})).filter(m=>m.n||m.p||!isNaN(m.o));return{date:$('#fD').value,stake:parse($('#fS').value),note:$('#fN').value.trim(),matches:ms}}
+function addRow(m={}){const d=document.createElement('div');d.className='mrow';d.innerHTML='<input class="rn" placeholder="Ev - Deplasman" aria-label="Maç" value="'+esc(m.n||'')+'"><input class="rp" placeholder="MS 1" aria-label="Tahmin" value="'+esc(m.p||'')+'"><input class="ro" inputmode="decimal" placeholder="1,85" aria-label="Oran" value="'+(m.o?od(m.o):'')+'"><button type="button" class="rx" aria-label="Maçı sil">×</button>';d.dataset.s=m.s||'B';d.dataset.lg=m.lg||'';$('#rows').append(d);calc()}
+function readForm(){const ms=[...document.querySelectorAll('#rows .mrow')].map(r=>({n:r.querySelector('.rn').value.trim(),p:r.querySelector('.rp').value.trim(),o:parse(r.querySelector('.ro').value),s:r.dataset.s||'B',lg:r.dataset.lg||''})).filter(m=>m.n||m.p||!isNaN(m.o));return{date:$('#fD').value,stake:parse($('#fS').value),note:$('#fN').value.trim(),matches:ms}}
 function calc(){const f=readForm();const ok=f.matches.length&&f.matches.every(m=>m.o>=1);const o=ok?f.matches.reduce((a,m)=>a*m.o,1):NaN;$('#fO').textContent=ok?od(o):'—';$('#fW').textContent=ok&&f.stake>0?tl(o*f.stake):'—';
  const old=editing?(coupons.find(c=>c.id===editing)?.stake||0):0;const b=balance()+old;$('#fWarn').textContent=f.stake>0&&f.stake>b?'Bakiye yetersiz ('+tl(b)+'). Kaydedersen bakiye eksiye düşer.':''}
 function resetForm(){editing=null;$('#f').reset();$('#fD').value=today();$('#rows').innerHTML='';addRow();$('#fT').textContent='Yeni kupon';$('#fGo').textContent='Kuponu kaydet';$('#fErr').textContent='';phMsg('');calc();watchFx();renderFx()}
@@ -501,7 +525,7 @@ function renderFx(){const L=$('#fxList');if($('#fxBox').hidden)return;
  const q=$('#fxQ').value.trim().toLocaleLowerCase('tr');
  const used=new Set([...document.querySelectorAll('#rows .rn')].map(i=>i.value.trim()));
  const html=lgs.map(g=>{const ms=(Array.isArray(g.matches)?g.matches:[]).filter(m=>!q||(String(g.name)+' '+m.h+' '+m.a).toLocaleLowerCase('tr').includes(q));
-  return ms.length?'<div class="lg">'+esc(g.name)+'</div>'+ms.map(m=>{const n=String(m.h)+' - '+String(m.a);return'<button type="button" class="fm'+(used.has(n)?' on':'')+'" data-n="'+esc(n)+'"><span class="num">'+esc(m.t||'')+'</span><span>'+esc(n)+'</span></button>'}).join(''):''}).join('');
+  return ms.length?'<div class="lg">'+esc(g.name)+'</div>'+ms.map(m=>{const n=String(m.h)+' - '+String(m.a);return'<button type="button" class="fm'+(used.has(n)?' on':'')+'" data-n="'+esc(n)+'" data-lg="'+esc(g.name)+'"><span class="num">'+esc(m.t||'')+'</span><span>'+esc(n)+'</span></button>'}).join(''):''}).join('');
  L.innerHTML=html||'<div class="fxe">Aramana uyan maç yok.</div>'}
 $('#fxBtn').onclick=()=>{const b=$('#fxBox');b.hidden=!b.hidden;$('#fxBtn').setAttribute('aria-expanded',!b.hidden);$('#fxBtn').textContent=b.hidden?'Listeden maç seç':'Maç listesini kapat';renderFx()};
 $('#fxQ').addEventListener('input',renderFx);
@@ -509,7 +533,7 @@ $('#fD').addEventListener('change',watchFx);
 $('#fxList').addEventListener('click',e=>{const b=e.target.closest('.fm');if(!b)return;const n=b.dataset.n;
  const rs=[...document.querySelectorAll('#rows .mrow')];const ex=rs.find(r=>r.querySelector('.rn').value.trim()===n);if(ex){ex.querySelector('.rp').focus();return}
  let r=rs.find(r=>!r.querySelector('.rn').value.trim());if(!r){addRow();r=$('#rows').lastElementChild}
- r.querySelector('.rn').value=n;calc();renderFx();r.querySelector('.rp').focus()});
+ r.querySelector('.rn').value=n;r.dataset.lg=b.dataset.lg||'';calc();renderFx();r.querySelector('.rp').focus()});
 $('#rows').addEventListener('input',()=>{if(!$('#fxBox').hidden)renderFx()});
 $('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();const er=$('#fErr');
  if(!(f.stake>0))return er.textContent='Geçerli bir bahis tutarı gir.';
@@ -517,7 +541,7 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();cons
  if(f.matches.some(m=>!m.n))return er.textContent='Her maçın adını yaz.';
  if(f.matches.some(m=>!(m.o>=1)))return er.textContent='Her maç için 1,00 veya üstü bir oran gir.';
  const prev=editing&&coupons.find(c=>c.id===editing);
- const c={id:prev?prev.id:rid('k-'),created:prev?prev.created:Date.now(),date:f.date||today(),stake:Math.round(f.stake*100)/100,note:f.note,matches:f.matches.map(m=>({n:m.n,p:m.p,o:Math.round(m.o*100)/100,s:m.s}))};
+ const c={id:prev?prev.id:rid('k-'),created:prev?prev.created:Date.now(),date:f.date||today(),stake:Math.round(f.stake*100)/100,note:f.note,matches:f.matches.map(m=>({n:m.n,p:m.p,o:Math.round(m.o*100)/100,s:m.s,lg:m.lg||''}))};
  if(prev)coupons=coupons.map(x=>x.id===c.id?c:x);else coupons.push(c);
  saveCoupon(c);resetForm();closeForm();render()});
 
@@ -589,21 +613,87 @@ function renderLb(){const T=$('#lbT');if(mode!=='db'){T.innerHTML='<p class="fin
  rows.sort((x,y)=>(y.v[lbM]??-Infinity)-(x.v[lbM]??-Infinity));
  const fmt=r=>{const v=r.v[lbM];if(v==null)return'—';if(lbM==='net')return'<span class="'+(v>0?'pos':v<0?'neg':'')+'">'+(v>0?'+':v<0?'−':'')+tl(Math.abs(v))+'</span>';if(lbM==='avg')return od(v);if(lbM==='hit')return Math.round(v*100)+'%';return String(v)};
  const hd={net:'Net kâr',avg:'Ort. oran',hit:'Tutma',won:'Tutan'}[lbM];
- T.innerHTML='<table class="stack"><thead><tr><th>#</th><th>Kullanıcı</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">'+hd+'</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i<3&&r.v[lbM]!=null?'top'+(i+1):'')+(r.id===myUid?' me':'')+'"><td class="rk">'+(i+1)+'</td><td><b>'+esc(r.name)+'</b>'+(r.id===myUid?' (sen)':'')+'</td><td>'+r.a.n+'</td><td>'+r.a.t+' / '+r.a.y+'</td><td class="v">'+fmt(r)+'</td></tr>').join('')+'</tbody></table>'}
+ T.innerHTML='<table class="stack"><thead><tr><th>#</th><th>Kullanıcı</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">'+hd+'</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i<3&&r.v[lbM]!=null?'top'+(i+1):'')+(r.id===myUid?' me':'')+'"><td class="rk">'+(i+1)+'</td><td><button type="button" class="pn" data-prof="'+esc(r.id)+'">'+esc(r.name)+'</button>'+badgeHtml(r.id)+(r.id===myUid?' (sen)':'')+'</td><td>'+r.a.n+'</td><td>'+r.a.t+' / '+r.a.y+'</td><td class="v">'+fmt(r)+'</td></tr>').join('')+'</tbody></table>'}
+$('#lbT').addEventListener('click',e=>{const b=e.target.closest('[data-prof]');if(b)openProf(b.dataset.prof)});
 $('#lbP').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;lbP=b.dataset.p;for(const x of document.querySelectorAll('#lbP button'))x.setAttribute('aria-pressed',x===b);renderLb()});
 $('#lbM').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;lbM=b.dataset.m;for(const x of document.querySelectorAll('#lbM button'))x.setAttribute('aria-pressed',x===b);renderLb()});
 
 /* ---- herkese açık sonuçlanan kuponlar ---- */
 let feedRows=null,pubIds=null,fdF='all';
-function feedDoc(c){const s=status(c);return{uid:myUid,name:myName(),cid:c.id,date:c.date,stake:c.stake,note:c.note||'',matches:c.matches.map(m=>({n:m.n,p:m.p||'',o:Number(m.o)||1,s:m.s||'B'})),status:s,odds:Math.round((s==='tuttu'?effOdds(c):totalOdds(c))*100)/100,payout:Math.round(payout(c)*100)/100,settledAt:Date.now()}}
+function feedDoc(c){const s=status(c);return{uid:myUid,name:myName(),cid:c.id,date:c.date,stake:c.stake,note:c.note||'',matches:c.matches.map(m=>({n:m.n,p:m.p||'',o:Number(m.o)||1,s:m.s||'B',lg:m.lg||''})),status:s,odds:Math.round((s==='tuttu'?effOdds(c):totalOdds(c))*100)/100,payout:Math.round(payout(c)*100)/100,settledAt:Date.now()}}
 function syncFeed(){if(mode!=='db'||!pubIds||!myUid||!myName())return;for(const c of coupons){if(status(c)==='bekliyor')continue;const id=myUid+'_'+c.id;if(pubIds.has(id))continue;pubIds.add(id);fdb.doc('feed/'+id).set(feedDoc(c)).catch(()=>{})}}
-function renderFeed(){const F=$('#feed');if(feedRows===null){F.innerHTML='<p class="fine">Yükleniyor…</p>';return}
- const ok=['tuttu','yatti','iade'];const rows=feedRows.filter(r=>ok.includes(r.status)&&(fdF==='all'||r.status===fdF));
- if(!rows.length){F.innerHTML='<p class="fine">'+(feedRows.length?'Bu filtrede kupon yok.':'Henüz sonuçlanan kupon yok.')+'</p>';return}
- F.innerHTML=rows.map(r=>{const ms=Array.isArray(r.matches)?r.matches:[],st=Number(r.stake)||0,pay=Number(r.payout)||0;
-  return '<article class="fc '+r.status+'"><div class="fch"><div><b>'+esc(r.name)+'</b>'+(r.uid===myUid?' <small style="display:inline">(sen)</small>':'')+'<small>'+fdate(String(r.date||''))+' · '+(ms.length>1?ms.length+' maçlı kombine':'Tek maç')+'</small></div><span class="badge">'+LBL[r.status]+'</span></div>'+
-  ms.map(m=>{const s=['W','L','I'].includes(m&&m.s)?m.s:'B';return '<div class="fcm s-'+s+'"><div><strong>'+esc(m&&m.n)+'</strong><small>'+esc(m&&m.p||'—')+'</small></div><span class="num">'+od(Number(m&&m.o)||1)+'</span></div>'}).join('')+
-  '<div class="fcf"><div><span>Bahis</span><b>'+tl(st)+'</b></div><div><span>Oran</span><b>'+od(Number(r.odds)||1)+'</b></div><div><span>'+(r.status==='yatti'?'Kayıp':'Ödeme')+'</span><b>'+(r.status==='yatti'?'−'+tl(st):tl(pay))+'</b></div></div></article>'}).join('')}
+let openRows=null,rxRows=[],coupsLoaded=false,openSent={},openDel=new Set();
+const EMO=['🔥','😂','👏','😬','💸'];
+function openDoc(c){return{uid:myUid,name:myName(),cid:c.id,date:c.date,stake:c.stake,note:c.note||'',matches:c.matches.map(m=>({n:m.n,p:m.p||'',o:Number(m.o)||1,s:m.s||'B',lg:m.lg||''})),odds:Math.round(totalOdds(c)*100)/100,createdAt:c.created||Date.now()}}
+const openKey=v=>JSON.stringify([v.date,v.stake,v.note,v.matches,v.odds,v.name]);
+function syncOpen(){if(mode!=='db'||openRows===null||!coupsLoaded||!myUid||!myName())return;const want={};
+ for(const c of coupons)if(status(c)==='bekliyor')want[myUid+'_'+c.id]=openDoc(c);
+ for(const id in want){const v=want[id],k=openKey(v),ex=openRows.find(r=>r.id===id);if(ex&&openKey(ex)===k)continue;if(openSent[id]===k)continue;openSent[id]=k;openDel.delete(id);fdb.doc('open/'+id).set(v).catch(()=>{delete openSent[id]})}
+ for(const r of openRows)if(r.uid===myUid&&!want[r.id]&&!openDel.has(r.id)){openDel.add(r.id);delete openSent[r.id];fdb.doc('open/'+r.id).delete().catch(()=>openDel.delete(r.id))}}
+/* rozetler */
+function weekStartTs(){const d=pd(monday(today()));return d?d.getTime():0}
+function computeBadges(){const b={},add=(u,e,t)=>{(b[u]=b[u]||[]).push({e,t})};const ws=weekStartTs(),t0=monday(today()),t1=today();
+ // haftanın şampiyonu ve keskin nişancı (sıralama verisinden)
+ let best=null,sharp=null;
+ for(const r of lbRows){if(!r.days||typeof r.days!=='object')continue;let pay=0,set=0,t=0,y=0;for(const k of Object.keys(r.days)){if(k<t0||k>t1)continue;const o=r.days[k]||{};pay+=Number(o.pay)||0;set+=Number(o.set)||0;t+=Number(o.t)||0;y+=Number(o.y)||0}
+  const net=pay-set;if(net>0&&(!best||net>best.v))best={u:r.id,v:net};if(t+y>=5){const hr=t/(t+y);if(!sharp||hr>sharp.v||(hr===sharp.v&&t>sharp.t))sharp={u:r.id,v:hr,t}}}
+ if(best)add(best.u,'👑','Haftanın şampiyonu: bu hafta en çok kâr eden ('+tl(best.v)+')');
+ if(sharp)add(sharp.u,'🎯','Haftanın keskin nişancısı: bu hafta en yüksek tutma oranı (%'+Math.round(sharp.v*100)+')');
+ const fr=(feedRows||[]).slice().sort((a,c)=>(Number(c.settledAt)||0)-(Number(a.settledAt)||0));
+ let hi=null;for(const r of fr)if(r.status==='tuttu'&&(Number(r.settledAt)||0)>=ws&&(!hi||Number(r.odds)>hi.v))hi={u:r.uid,v:Number(r.odds)||0};
+ if(hi)add(hi.u,'🚀','Haftanın en yüksek oranı: '+od(hi.v)+' oranlı kupon tuttu');
+ const st={},done={};for(const r of fr){const u=r.uid;if(done[u])continue;if(r.status==='iade')continue;if(r.status==='tuttu')st[u]=(st[u]||0)+1;else done[u]=true}
+ for(const u in st)if(st[u]>=3)add(u,'🔥'+st[u],st[u]+' kupon üst üste tuttu');
+ return b}
+let BADGES={};
+function badgeHtml(u){return(BADGES[u]||[]).map(x=>'<span class="bdg" title="'+esc(x.t)+'">'+esc(x.e)+'</span>').join('')}
+/* akış */
+function cardHtml(r,opts){const ms=Array.isArray(r.matches)?r.matches:[],st=Number(r.stake)||0,pay=Number(r.payout)||0,s=r.status,odds=Number(r.odds)||1;
+ const head='<div class="fch"><div><button type="button" class="pn" data-prof="'+esc(r.uid)+'">'+esc(r.name)+'</button>'+badgeHtml(r.uid)+(r.uid===myUid?' <small style="display:inline">(sen)</small>':'')+'<small>'+fdate(String(r.date||''))+' · '+(ms.length>1?ms.length+' maçlı kombine':'Tek maç')+'</small></div><span class="badge">'+(s==='bekliyor'?'Bekliyor':LBL[s])+'</span></div>';
+ const body=ms.map(m=>{const x=['W','L','I'].includes(m&&m.s)?m.s:'B';return '<div class="fcm s-'+x+'"><div><strong>'+esc(m&&m.n)+'</strong><small>'+esc(m&&m.p||'—')+(m&&m.lg?' · '+esc(m.lg):'')+'</small></div><span class="num">'+od(Number(m&&m.o)||1)+'</span></div>'}).join('');
+ const foot='<div class="fcf"><div><span>Bahis</span><b>'+tl(st)+'</b></div><div><span>Oran</span><b>'+od(odds)+'</b></div><div><span>'+(s==='bekliyor'?'Olası kazanç':s==='yatti'?'Kayıp':'Ödeme')+'</span><b>'+(s==='bekliyor'?tl(st*odds):s==='yatti'?'−'+tl(st):tl(pay))+'</b></div></div>';
+ if(opts&&opts.plain)return '<article class="fc '+s+'">'+head+body+foot+'</article>';
+ const k=r.key,mine=rxRows.find(x=>x.item===k&&x.uid===myUid);
+ const rx='<div class="rxb">'+EMO.map(e=>{const n=rxRows.filter(x=>x.item===k&&x.e===e).length;const who=rxRows.filter(x=>x.item===k&&x.e===e).map(x=>String(x.name||'')).join(', ');return '<button type="button" data-rx="'+e+'" data-k="'+esc(k)+'" aria-pressed="'+(!!mine&&mine.e===e)+'"'+(who?' title="'+esc(who)+'"':'')+'>'+e+(n?' '+n:'')+'</button>'}).join('')+'</div>';
+ const cp=s==='bekliyor'&&r.uid!==myUid?'<button type="button" class="cpy" data-copy="'+esc(k)+'">Ben de oynadım</button>':'';
+ return '<article class="fc '+s+'">'+head+body+foot+cp+rx+'</article>'}
+let feedItems=[];
+function renderFeed(){BADGES=computeBadges();const F=$('#feed');if(feedRows===null||openRows===null){F.innerHTML='<p class="fine">Yükleniyor…</p>';return}
+ const ok=['tuttu','yatti','iade'];
+ feedItems=[...openRows.filter(r=>r&&Array.isArray(r.matches)).map(r=>({...r,status:'bekliyor',key:r.id,t:Number(r.createdAt)||0})),...feedRows.filter(r=>ok.includes(r.status)).map(r=>({...r,key:r.id,t:Number(r.settledAt)||0}))].sort((a,c)=>c.t-a.t);
+ const rows=feedItems.filter(r=>fdF==='all'||r.status===fdF).slice(0,60);
+ const sl=F.scrollLeft;
+ if(!rows.length){F.innerHTML='<p class="fine">'+(feedItems.length?'Bu filtrede kupon yok.':'Henüz kupon yok.')+'</p>';return}
+ F.innerHTML=rows.map(r=>cardHtml(r)).join('');F.scrollLeft=sl}
+$('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.prof){openProf(b.dataset.prof);return}
+ if(b.dataset.rx){const k=b.dataset.k,id=k+'__'+myUid,mine=rxRows.find(x=>x.item===k&&x.uid===myUid);if(!myName())return;
+  if(mine&&mine.e===b.dataset.rx){rxRows=rxRows.filter(x=>x!==mine);renderFeed();fdb.doc('rx/'+id).delete().catch(()=>{})}
+  else{const v={item:k,uid:myUid,name:myName(),e:b.dataset.rx,at:Date.now()};rxRows=[...rxRows.filter(x=>x!==mine),{id,...v}];renderFeed();fdb.doc('rx/'+id).set(v).catch(()=>{})}return}
+ if(b.dataset.copy){const r=feedItems.find(x=>x.key===b.dataset.copy);if(!r)return;resetForm();openForm();$('#rows').innerHTML='';
+  (r.matches||[]).forEach(m=>addRow({n:String(m.n||''),p:String(m.p||''),o:Number(m.o)>=1?Number(m.o):undefined,lg:String(m.lg||'')}));
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))&&r.date>=today())$('#fD').value=r.date;$('#fN').value=String(r.name)+' kuponundan';calc();watchFx();
+  phMsg(String(r.name)+' kuponundaki maçlar eklendi. Bahis tutarını yazıp "Kuponu kaydet"e bas.','ok');$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fS').focus()}});
+/* profil */
+async function openProf(uid){const lr=lbRows.find(r=>r.id===uid);const name=lr&&typeof lr.name==='string'?lr.name:'Üye';
+ $('#prT').textContent=name;$('#prB').innerHTML='<p class="fine">Yükleniyor…</p>';$('#prof').hidden=false;document.body.style.overflow='hidden';$('#prX').focus();
+ let fr=[];try{fr=await W.userFeed(uid)}catch(e){}
+ if($('#prT').textContent!==name)return;
+ fr=fr.filter(r=>['tuttu','yatti','iade'].includes(r.status)).sort((a,c)=>(Number(a.settledAt)||0)-(Number(c.settledAt)||0));
+ const t=fr.filter(r=>r.status==='tuttu').length,y=fr.filter(r=>r.status==='yatti').length;
+ let lng=0,cur=0;for(const r of fr){if(r.status==='iade')continue;if(r.status==='tuttu'){cur++;lng=Math.max(lng,cur)}else cur=0}
+ const a={pay:0,set:0,st:0,n:0,os:0,t:0};if(lr&&lr.days&&typeof lr.days==='object')for(const k of Object.keys(lr.days)){const o=lr.days[k]||{};for(const f in a)a[f]+=Number(o[f])||0}
+ const net=a.pay-a.set;const lgc={};for(const r of [...fr,...(openRows||[]).filter(o=>o.uid===uid)])for(const m of (Array.isArray(r.matches)?r.matches:[]))if(m&&m.lg)lgc[m.lg]=(lgc[m.lg]||0)+1;
+ const topLg=Object.entries(lgc).sort((x,z)=>z[1]-x[1])[0];
+ const best=fr.filter(r=>r.status==='tuttu').sort((x,z)=>(Number(z.odds)||0)-(Number(x.odds)||0))[0];
+ const bd=BADGES[uid]||[];
+ $('#prB').innerHTML=(bd.length?'<div class="prb">'+bd.map(x=>'<div><span class="bdg" style="font-size:22px">'+esc(x.e)+'</span> '+esc(x.t)+'</div>').join('')+'</div>':'')+
+  '<div class="akr">'+[['Kupon',a.n],['Tuttu / Yattı',t+' / '+y],['Tutma oranı',(t+y)?'%'+Math.round(t/(t+y)*100):'—'],['Net kâr / zarar',(net>0?'+':net<0?'−':'')+tl(Math.abs(net))],['Tutanların ort. oranı',a.t?od(a.os/a.t):'—'],['En uzun seri',lng?lng+' kupon üst üste':'—'],['Şu anki seri',cur?cur+' kupon':'—'],['En çok oynadığı lig',topLg?esc(topLg[0])+' ('+topLg[1]+' maç)':'—']].map(([k,v])=>'<div class="ak"><b class="num">'+v+'</b><span>'+k+'</span></div>').join('')+'</div>'+
+  '<h3 class="prh">En yüksek oranlı tutan kuponu</h3>'+(best?'<div class="prc">'+cardHtml({...best,key:best.id},{plain:true})+'</div>':'<p class="fine">Henüz tutan kuponu yok.</p>')+
+  '<p class="fine">Lig bilgisi, maçlar listeden seçildiğinde kaydedilir.</p>'}
+function closeProf(){$('#prof').hidden=true;document.body.style.overflow=''}
+$('#prX').onclick=closeProf;$('#prof').addEventListener('click',e=>{if(e.target.id==='prof')closeProf()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#prof').hidden)closeProf()});
 $('#fdF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fdF=b.dataset.f;for(const x of document.querySelectorAll('#fdF button'))x.setAttribute('aria-pressed',x===b);renderFeed()});
 
 /* ---- kayıt ---- */
@@ -634,12 +724,12 @@ let started=false;
 function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot').hidden=true;
  authName=authName||u.displayName||String(u.email||'').split('@')[0];
  const uid=u.uid;const tm=setTimeout(()=>{if(!snapOk)sync('Kayıtlara henüz ulaşılamadı, bekleniyor…')},10000);let snapOk=false;
- col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();W.feed(r=>{feedRows=r;renderFeed()},()=>{feedRows=[];renderFeed()});W.myFeedIds(uid).then(s=>{pubIds=s;syncFeed()}).catch(()=>{});
+ col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();W.feed(r=>{feedRows=r;renderFeed();renderLb()},()=>{feedRows=[];renderFeed()});W.rows('open',r=>{openRows=r;renderFeed();syncOpen()},()=>{openRows=[];renderFeed()});W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});W.myFeedIds(uid).then(s=>{pubIds=s;syncFeed()}).catch(()=>{});
  col.onSnapshot(snap=>{
   const cs=[];let mv=null;
   for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta')mv=Array.isArray(v.moves)?v.moves:[];else if(d.id.startsWith('k-')&&Array.isArray(v.matches))cs.push({...v,matches:v.matches.map(m=>({...m})),stake:Number(v.stake)||0})}
   coupons=cs;moves=(mv||[]).map(m=>({...m,amount:Number(m.amount)||0}));
-  if(!snap.metadata.fromCache){snapOk=true;clearTimeout(tm);if(!snap.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}
+  if(!snap.metadata.fromCache){snapOk=true;coupsLoaded=true;clearTimeout(tm);if(!snap.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}
   render();calc();
  },()=>{clearTimeout(tm);sync('Kayıtlarla bağlantı koptu; sayfayı yenileyince tekrar bağlanır.')});
 }
