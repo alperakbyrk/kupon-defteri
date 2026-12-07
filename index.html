@@ -311,6 +311,32 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
  </div>
 </section>
 
+<style>
+.adm{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto}
+.adm[hidden]{display:none}
+.admh{background:var(--pitch);color:#fff;padding:18px max(5vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:1}
+.admh h2{margin:0;color:#fff}
+.admh button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.admb{padding:20px max(5vw,16px) 40px}
+.akr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.ak{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ak b{display:block;font-size:34px;line-height:1.1}.ak span{font-size:14px;color:var(--mute)}
+#admQ{max-width:280px;margin-bottom:10px}
+#admT small{color:var(--mute)}
+.on{color:var(--win);font-weight:700}.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--win);margin-right:6px;vertical-align:middle}
+</style>
+<div class="adm" id="adm" role="dialog" aria-modal="true" aria-labelledby="admTi" hidden>
+ <div class="admh"><h2 id="admTi">Yönetim paneli</h2><button type="button" id="admX">Kapat</button></div>
+ <div class="admb wrap">
+  <div class="akr" id="admK"></div>
+  <div class="panel">
+   <input id="admQ" type="search" placeholder="Üye ara…" aria-label="Üye ara">
+   <div id="admT"></div>
+   <p class="fine">"Şu an aktif": son 5 dakika içinde siteyi açık tutanlar. Son görülme bilgisi bu güncellemeden sonra siteye girişlerde toplanır. Üye silmek için: Firebase → Authentication → kullanıcının yanındaki üç nokta → Delete account.</p>
+  </div>
+ </div>
+</div>
+
 <section class="wrap hist">
  <details class="panel" id="histBox">
   <summary>Cüzdan hareketleri</summary>
@@ -350,7 +376,7 @@ const W={
  myFeedIds:async uid=>{const s=await getDocs(query(fsCol(fbDb,'feed'),where('uid','==',uid)));return new Set(s.docs.map(d=>d.id))},
  collection:p=>({doc:id=>({set:v=>setDoc(fsDoc(fbDb,p,id),v),delete:()=>deleteDoc(fsDoc(fbDb,p,id))}),
   onSnapshot:(cb,err)=>onSnapshot(fsCol(fbDb,p),s=>cb({docs:s.docs.map(wrapDoc),metadata:s.metadata}),err)}),
- doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
+ doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),merge:v=>setDoc(fsDoc(fbDb,p),v,{merge:true}),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
 };
 let authName=null;
 {
@@ -517,15 +543,37 @@ $('#bDep').onclick=()=>wallet('yatir');$('#bWd').onclick=()=>wallet('cek');
 /* ---- kullanıcı adı ve sıralama ---- */
 let myUid=null,lbRows=[],lbReady=false,lbAsked=false,lastLb='',lbP='gun',lbM='net';
 const myName=()=>{const r=lbRows.find(x=>x.id===myUid);return r&&typeof r.name==='string'?r.name:authName};
-function watchLb(){try{fdb.collection('lb').onSnapshot(s=>{lbRows=s.docs.map(d=>({id:d.id,...(d.data()||{})}));if(!s.metadata.fromCache)lbReady=true;renderHello();renderLb();pushLb()},()=>{lbReady=true;renderLb()})}catch(e){}}
+function watchLb(){try{fdb.collection('lb').onSnapshot(s=>{lbRows=s.docs.map(d=>({id:d.id,...(d.data()||{})}));if(!s.metadata.fromCache)lbReady=true;renderHello();renderLb();pushLb();if(lbReady&&!beatOn){beatOn=true;beat()}renderAdm()},()=>{lbReady=true;renderLb()})}catch(e){}}
 function renderHello(){const el=$('#hello');const n=myName();if(mode!=='db'||!n){el.innerHTML='';return}
- el.innerHTML='Merhaba, <b>'+esc(n)+'</b><button type="button" class="lnk" id="logout">Çıkış yap</button>'}
-$('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload())});
+ el.innerHTML='Merhaba, <b>'+esc(n)+'</b>'+(isAdmin()?'<button type="button" class="lnk" id="admBtn">Yönetim</button>':'')+'<button type="button" class="lnk" id="logout">Çıkış yap</button>'}
+$('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload());if(e.target.closest('#admBtn'))openAdm()});
+/* ---- yönetim paneli ---- */
+const ADMINS=['alperakbyrk'];
+const isAdmin=()=>{const n=myName();return !!n&&ADMINS.includes(n.toLowerCase())};
+const myJoined=()=>{const u=fbAuth.currentUser,t=u&&u.metadata&&Date.parse(u.metadata.creationTime);return t||null};
+let beatOn=false;
+function beat(){if(!myUid||!lbRows.some(r=>r.id===myUid))return;const now=Date.now(),j=myJoined();const v={lastSeen:now};if(j)v.joined=j;fdb.doc('lb/'+myUid).merge(v).catch(()=>{})}
+setInterval(()=>{if(beatOn&&document.visibilityState==='visible')beat()},4*60*1000);
+document.addEventListener('visibilitychange',()=>{if(beatOn&&document.visibilityState==='visible')beat()});
+function ago(t){if(!t)return'—';const d=Date.now()-t,m=Math.floor(d/60000);if(m<6)return'<span class="on">Şu an aktif</span>';if(m<60)return m+' dk önce';const dt=new Date(t),hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');if(ymd(dt)===today())return'Bugün '+hm;const y=new Date();y.setDate(y.getDate()-1);if(ymd(dt)===ymd(y))return'Dün '+hm;const g=Math.floor(d/864e5);return g<30?g+' gün önce':dt.toLocaleDateString('tr-TR')}
+function openAdm(){if(!isAdmin())return;$('#adm').hidden=false;document.body.style.overflow='hidden';renderAdm();$('#admX').focus()}
+function closeAdm(){$('#adm').hidden=true;document.body.style.overflow=''}
+function renderAdm(){if($('#adm').hidden||!isAdmin())return;const t=today(),wk=new Date();wk.setDate(wk.getDate()-7);
+ const us=lbRows.filter(r=>typeof r.name==='string').map(r=>{const a={n:0,t:0,y:0,st:0,set:0,pay:0,last:''},dy=r.days&&typeof r.days==='object'?r.days:{};
+  for(const k of Object.keys(dy)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const o=dy[k]||{};for(const f of ['n','t','y','st','set','pay'])a[f]+=Number(o[f])||0;if(k>a.last)a.last=k}
+  return{id:r.id,name:r.name,seen:Number(r.lastSeen)||Number(r.updated)||0,joined:Number(r.joined)||0,today:Number(dy[t]&&dy[t].n)||0,...a}});
+ const on=us.filter(u=>Date.now()-u.seen<6*60000).length,td=us.filter(u=>u.seen&&ymd(new Date(u.seen))===t).length,w7=us.filter(u=>u.seen>=wk.getTime()).length,tc=us.reduce((s,u)=>s+u.today,0);
+ $('#admK').innerHTML=[['Toplam üye',us.length],['Şu an aktif',on],['Bugün giren',td],['Son 7 günde giren',w7],['Bugün oynanan kupon',tc]].map(([k,v])=>'<div class="ak"><b class="num">'+v+'</b><span>'+k+'</span></div>').join('');
+ const q=$('#admQ').value.trim().toLocaleLowerCase('tr');const list=us.filter(u=>!q||u.name.toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.seen-a.seen);
+ $('#admT').innerHTML=list.length?'<table class="stack"><thead><tr><th>Kullanıcı</th><th>Son görülme</th><th>Üyelik</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">Toplam bahis</th><th class="r">Net</th><th>Son kupon</th></tr></thead><tbody>'+list.map(u=>{const net=u.pay-u.set;return'<tr><td><b>'+esc(u.name)+'</b>'+(ADMINS.includes(u.name.toLowerCase())?' <small>(yönetici)</small>':'')+'</td><td>'+ago(u.seen)+'</td><td>'+(u.joined?new Date(u.joined).toLocaleDateString('tr-TR'):'—')+'</td><td>'+u.n+(u.today?' <small>(bugün '+u.today+')</small>':'')+'</td><td>'+u.t+' / '+u.y+'</td><td class="r num">'+tl(u.st)+'</td><td class="r num '+(net>0?'pos':net<0?'neg':'')+'">'+(net>0?'+':net<0?'−':'')+tl(Math.abs(net))+'</td><td>'+(u.last?fdate(u.last):'—')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="fine">Üye bulunamadı.</p>'}
+$('#admX').onclick=closeAdm;$('#admQ').addEventListener('input',renderAdm);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#adm').hidden)closeAdm()});
+setInterval(()=>{if(!$('#adm').hidden)renderAdm()},60000);
 function lbDays(){const d={},lim=new Date();lim.setDate(lim.getDate()-400);const ls=ymd(lim);
  for(const c of coupons){if(!c.date||c.date<ls)continue;const s=status(c);const o=d[c.date]||(d[c.date]={n:0,t:0,y:0,st:0,set:0,pay:0,os:0});o.n++;o.st+=c.stake;if(s!=='bekliyor'){o.set+=c.stake;o.pay+=payout(c)}if(s==='tuttu'){o.t++;o.os+=effOdds(c)}if(s==='yatti')o.y++}
  for(const k in d)for(const f in d[k])d[k][f]=Math.round(d[k][f]*100)/100;return d}
 function pushLb(newName){if(mode!=='db'||!myUid||!lbReady)return;const name=newName||myName();if(!name)return;const days=lbDays();const key=JSON.stringify([name,days]);if(key===lastLb)return;lastLb=key;
- const doc={name,updated:Date.now(),days};const i=lbRows.findIndex(r=>r.id===myUid);if(i>=0)lbRows[i]={id:myUid,...doc};else lbRows.push({id:myUid,...doc});renderHello();renderLb();
+ const doc={name,updated:Date.now(),days,lastSeen:Date.now(),joined:myJoined()};const i=lbRows.findIndex(r=>r.id===myUid);if(i>=0)lbRows[i]={id:myUid,...doc};else lbRows.push({id:myUid,...doc});renderHello();renderLb();
  q1('lb',()=>fdb.doc('lb/'+myUid).set(doc))}
 function inPer(k){const t=today();if(lbP==='gun')return k===t;if(lbP==='hafta')return k>=monday(t)&&k<=t;if(lbP==='ay')return k.slice(0,7)===t.slice(0,7);return true}
 function renderLb(){const T=$('#lbT');if(mode!=='db'){T.innerHTML='<p class="fine">Sıralama giriş yapınca görünür.</p>';return}if(!lbReady){T.innerHTML='<p class="fine">Yükleniyor…</p>';return}
