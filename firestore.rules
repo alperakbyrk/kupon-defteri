@@ -31,5 +31,11 @@ service cloud.firestore {
         && request.resource.data.status in ['tuttu', 'yatti', 'iade'];
       allow update, delete: if false;
     }
+
+    // Cüzdan toplamları (yatırılan / çekilen / bakiye): herkes kendi satırını yazar, sadece yönetici okur.
+    match /adm/{uid} {
+      allow read: if request.auth != null && request.auth.token.email == 'alperakbyrk@kupondefteri.app';
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }
