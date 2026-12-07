@@ -279,6 +279,29 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 #lbT td.v{font:700 20px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
 .fine{font-size:13px;color:var(--mute);margin:10px 0 0}
 </style>
+<style>
+.feed{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,300px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;align-items:start}
+.fc{scroll-snap-align:start;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.fc.tuttu{border-color:var(--win)}.fc.yatti{border-color:var(--lose)}.fc.iade{border-color:var(--void)}
+.fch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 12px}
+.fch b{font-size:17px;overflow-wrap:anywhere}.fch small{display:block;color:var(--mute);font-size:13px}
+.fc.tuttu .badge,.fc.yatti .badge,.fc.iade .badge{color:#fff}.fc.tuttu .badge{background:var(--win);border-color:var(--win)}.fc.yatti .badge{background:var(--lose);border-color:var(--lose)}.fc.iade .badge{background:var(--void);border-color:var(--void)}
+.fcm{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-top:1px dashed var(--line);font-size:14px}
+.fcm div{min-width:0}.fcm strong{font-weight:600;overflow-wrap:anywhere}.fcm small{display:block;color:var(--mute)}
+.fcm .num{font-size:17px}
+.fcm.s-W{background:light-dark(#dcf3e5,#123824)}.fcm.s-W strong{color:var(--win)}.fcm.s-L{background:light-dark(#fbe1e1,#3d1a1a)}.fcm.s-L strong{color:var(--lose)}.fcm.s-I{opacity:.6}
+.fcf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px;color:#fff;background:var(--void)}
+.fc.tuttu .fcf{background:var(--win)}.fc.yatti .fcf{background:var(--lose)}
+.fcf span{display:block;font-size:12px;opacity:.85}.fcf b{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
+</style>
+<section class="wrap lbw" aria-labelledby="fdT">
+ <div class="panel">
+  <div class="lbh"><h2 id="fdT">Sonuçlanan kuponlar</h2><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
+  <div class="feed" id="feed"><p class="fine">Yükleniyor…</p></div>
+  <p class="fine">Sonuçlanan kuponlar herkese görünür ve sonradan değiştirilemez. Kupon sonuçlanınca maç sonuçları da kilitlenir.</p>
+ </div>
+</section>
+
 <section class="wrap lbw" aria-labelledby="lbTi">
  <div class="panel">
   <div class="lbh"><h2 id="lbTi">Sıralama</h2><div class="tog" id="lbP"><button type="button" data-p="gun" aria-pressed="true">Bugün</button><button type="button" data-p="hafta" aria-pressed="false">Bu hafta</button><button type="button" data-p="ay" aria-pressed="false">Bu ay</button><button type="button" data-p="hep" aria-pressed="false">Tümü</button></div></div>
@@ -316,13 +339,15 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import {getFirestore,doc as fsDoc,collection as fsCol,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {getFirestore,doc as fsDoc,collection as fsCol,setDoc,deleteDoc,onSnapshot,query,orderBy,limit,where,getDocs} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {firebaseConfig} from './firebase-config.js';
 const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fbDb=getFirestore(fbApp);
 const EMAIL_DOMAIN='@kupondefteri.app';
 /* claude db arayüzüne benzer küçük sarmalayıcı */
 const wrapDoc=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
 const W={
+ feed:(cb,err)=>onSnapshot(query(fsCol(fbDb,'feed'),orderBy('settledAt','desc'),limit(60)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err),
+ myFeedIds:async uid=>{const s=await getDocs(query(fsCol(fbDb,'feed'),where('uid','==',uid)));return new Set(s.docs.map(d=>d.id))},
  collection:p=>({doc:id=>({set:v=>setDoc(fsDoc(fbDb,p,id),v),delete:()=>deleteDoc(fsDoc(fbDb,p,id))}),
   onSnapshot:(cb,err)=>onSnapshot(fsCol(fbDb,p),s=>cb({docs:s.docs.map(wrapDoc),metadata:s.metadata}),err)}),
  doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
@@ -372,7 +397,7 @@ function render(){
  const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
  const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
  $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
- renderHist();renderSum();pushLb();
+ renderHist();renderSum();pushLb();syncFeed();
  const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
 }
 const PER=5;
@@ -390,7 +415,7 @@ function dayHead(d,cs,cont){if(cont)return '<div class="dh dc"><h3>'+dayLabel(d)
 function slip(c){
  const s=status(c),n=(c.matches||[]).length;
  const ms=(c.matches||[]).map((m,i)=>'<div class="m s-'+(m.s||'B')+'"><div class="mt"><strong>'+esc(m.n)+'</strong><span class="num">'+od(Number(m.o)||1)+'</span></div><div class="mp">Tahmin: '+esc(m.p||'—')+'</div><div class="seg" role="group" aria-label="Maç sonucu">'+
-  [['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-c="'+esc(c.id)+'" data-i="'+i+'" data-s="'+v+'" aria-pressed="'+(m.s===v)+'">'+(n===1&&v!=='I'?(v==='W'?'Tuttu':'Yattı'):l)+'</button>').join('')+'</div></div>').join('');
+  [['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-c="'+esc(c.id)+'" data-i="'+i+'" data-s="'+v+'" aria-pressed="'+(m.s===v)+'"'+(s!=='bekliyor'?' disabled':'')+'>'+(n===1&&v!=='I'?(v==='W'?'Tuttu':'Yattı'):l)+'</button>').join('')+'</div></div>').join('');
  const p=payout(c),e=s==='bekliyor'?c.stake*totalOdds(c):p;
  return '<article class="slip '+s+'"><div class="sh"><div><small>'+fdate(c.date)+' · '+(n>1?n+' maçlı kombine':'Tek maç')+'</small></div><span class="badge b-'+s+'">'+LBL[s]+'</span></div>'+
   (c.note?'<div class="note">'+esc(c.note)+'</div>':'')+'<div class="ms">'+ms+'</div>'+
@@ -474,7 +499,7 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();cons
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
 $('#q').addEventListener('input',render);
 $('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.dataset.s){const c=coupons.find(x=>x.id===t.dataset.c);if(!c)return;const m=c.matches[+t.dataset.i];const nc={...c,matches:c.matches.map((x,i)=>i===+t.dataset.i?{...x,s:m.s===t.dataset.s?'B':t.dataset.s}:x)};coupons=coupons.map(x=>x.id===c.id?nc:x);saveCoupon(nc);if(editing===c.id&&status(nc)!=='bekliyor')resetForm();render()}
+ if(t.dataset.s){const c=coupons.find(x=>x.id===t.dataset.c);if(!c||status(c)!=='bekliyor')return;const m=c.matches[+t.dataset.i];const nc={...c,matches:c.matches.map((x,i)=>i===+t.dataset.i?{...x,s:m.s===t.dataset.s?'B':t.dataset.s}:x)};coupons=coupons.map(x=>x.id===c.id?nc:x);saveCoupon(nc);if(editing===c.id&&status(nc)!=='bekliyor')resetForm();render()}
  else if(t.dataset.ed){const c=coupons.find(x=>x.id===t.dataset.ed);if(!c||status(c)!=='bekliyor')return;editing=c.id;$('#fD').value=c.date;$('#fS').value=nf.format(c.stake);$('#fN').value=c.note||'';$('#rows').innerHTML='';c.matches.forEach(addRow);$('#fT').textContent='Kuponu düzenle';$('#fGo').textContent='Değişiklikleri kaydet';openForm();calc();watchFx();$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.del){const c=coupons.find(x=>x.id===t.dataset.del);if(!c||status(c)!=='bekliyor')return;dialog('Kupon silinsin mi?','<p>'+fdate(c.date)+' tarihli, '+tl(c.stake)+' bahisli kupon silinecek. Bakiye buna göre yeniden hesaplanır.</p>','Sil',true,()=>{coupons=coupons.filter(x=>x.id!==c.id);if(editing===c.id)resetForm();delCoupon(c.id);render();return true})}});
 $('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-mv]');if(!t)return;const m=moves.find(x=>x.id===t.dataset.mv);if(!m)return;dialog('Hareket silinsin mi?','<p>'+(m.type==='yatir'?'Yatırma':'Çekme')+': '+tl(m.amount)+'</p>','Sil',true,()=>{moves=moves.filter(x=>x.id!==m.id);saveMeta();render();return true})});
@@ -515,6 +540,19 @@ function renderLb(){const T=$('#lbT');if(mode!=='db'){T.innerHTML='<p class="fin
 $('#lbP').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;lbP=b.dataset.p;for(const x of document.querySelectorAll('#lbP button'))x.setAttribute('aria-pressed',x===b);renderLb()});
 $('#lbM').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;lbM=b.dataset.m;for(const x of document.querySelectorAll('#lbM button'))x.setAttribute('aria-pressed',x===b);renderLb()});
 
+/* ---- herkese açık sonuçlanan kuponlar ---- */
+let feedRows=null,pubIds=null,fdF='all';
+function feedDoc(c){const s=status(c);return{uid:myUid,name:myName(),cid:c.id,date:c.date,stake:c.stake,note:c.note||'',matches:c.matches.map(m=>({n:m.n,p:m.p||'',o:Number(m.o)||1,s:m.s||'B'})),status:s,odds:Math.round((s==='tuttu'?effOdds(c):totalOdds(c))*100)/100,payout:Math.round(payout(c)*100)/100,settledAt:Date.now()}}
+function syncFeed(){if(mode!=='db'||!pubIds||!myUid||!myName())return;for(const c of coupons){if(status(c)==='bekliyor')continue;const id=myUid+'_'+c.id;if(pubIds.has(id))continue;pubIds.add(id);fdb.doc('feed/'+id).set(feedDoc(c)).catch(()=>{})}}
+function renderFeed(){const F=$('#feed');if(feedRows===null){F.innerHTML='<p class="fine">Yükleniyor…</p>';return}
+ const ok=['tuttu','yatti','iade'];const rows=feedRows.filter(r=>ok.includes(r.status)&&(fdF==='all'||r.status===fdF));
+ if(!rows.length){F.innerHTML='<p class="fine">'+(feedRows.length?'Bu filtrede kupon yok.':'Henüz sonuçlanan kupon yok.')+'</p>';return}
+ F.innerHTML=rows.map(r=>{const ms=Array.isArray(r.matches)?r.matches:[],st=Number(r.stake)||0,pay=Number(r.payout)||0;
+  return '<article class="fc '+r.status+'"><div class="fch"><div><b>'+esc(r.name)+'</b>'+(r.uid===myUid?' <small style="display:inline">(sen)</small>':'')+'<small>'+fdate(String(r.date||''))+' · '+(ms.length>1?ms.length+' maçlı kombine':'Tek maç')+'</small></div><span class="badge">'+LBL[r.status]+'</span></div>'+
+  ms.map(m=>{const s=['W','L','I'].includes(m&&m.s)?m.s:'B';return '<div class="fcm s-'+s+'"><div><strong>'+esc(m&&m.n)+'</strong><small>'+esc(m&&m.p||'—')+'</small></div><span class="num">'+od(Number(m&&m.o)||1)+'</span></div>'}).join('')+
+  '<div class="fcf"><div><span>Bahis</span><b>'+tl(st)+'</b></div><div><span>Oran</span><b>'+od(Number(r.odds)||1)+'</b></div><div><span>'+(r.status==='yatti'?'Kayıp':'Ödeme')+'</span><b>'+(r.status==='yatti'?'−'+tl(st):tl(pay))+'</b></div></div></article>'}).join('')}
+$('#fdF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fdF=b.dataset.f;for(const x of document.querySelectorAll('#fdF button'))x.setAttribute('aria-pressed',x===b);renderFeed()});
+
 /* ---- kayıt ---- */
 const sync=t=>$('#sync').textContent=t;
 const chains={};
@@ -543,7 +581,7 @@ let started=false;
 function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot').hidden=true;
  authName=authName||u.displayName||String(u.email||'').split('@')[0];
  const uid=u.uid;const tm=setTimeout(()=>{if(!snapOk)sync('Kayıtlara henüz ulaşılamadı, bekleniyor…')},10000);let snapOk=false;
- col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();
+ col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();W.feed(r=>{feedRows=r;renderFeed()},()=>{feedRows=[];renderFeed()});W.myFeedIds(uid).then(s=>{pubIds=s;syncFeed()}).catch(()=>{});
  col.onSnapshot(snap=>{
   const cs=[];let mv=null;
   for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta')mv=Array.isArray(v.moves)?v.moves:[];else if(d.id.startsWith('k-')&&Array.isArray(v.matches))cs.push({...v,matches:v.matches.map(m=>({...m})),stake:Number(v.stake)||0})}
