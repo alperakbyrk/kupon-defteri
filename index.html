@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b5235">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kupon Defteri">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Kupon Defteri</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -98,8 +106,16 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
 .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
 .mrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
 .mrow .rl{grid-column:1/4;min-height:40px;padding:6px 10px}
+@media(max-width:600px){
+ .mh{display:none}
+ .mrow{grid-template-columns:minmax(0,1fr) minmax(0,.75fr) 44px}
+ .mrow .rn{grid-column:1/-1}
+ .mrow .rl{grid-column:1/-1}
+ .nbr .newb,.phb{min-height:52px;font-size:16px}
+}
 .mrow button{padding:0;font-size:20px;color:var(--mute)}
 .mh{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.mh{display:none}}
 .add{width:100%;border-style:dashed;margin:4px 0 14px;color:var(--mute)}
 .sum{border-top:2px dashed var(--line);padding-top:12px;margin:14px 0;display:grid;gap:4px}
 .sum div{display:flex;justify-content:space-between;gap:10px}
@@ -239,6 +255,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
 .col .slip>.ms{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
 .col .slip>.sf,.col .slip>.sa,.col .slip>.lock,.col .slip>.sh,.col .slip>.note{flex:none}
 .col .slip>.note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.col .slip{height:auto}.col .slip>.ms{overflow:visible}}
 .dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:6px}
 .dh h3{margin:0;font:700 22px/1.15 "Barlow Condensed",sans-serif}
 .dh .ds{font-size:14px;color:var(--mute);display:flex;gap:4px 14px;flex-wrap:wrap}
@@ -274,7 +291,15 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .lbm{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .lbm button{min-height:38px;border-radius:99px;font-size:14px}
 .lbm button[aria-pressed=true]{background:var(--pitch);color:#fff;border-color:var(--pitch)}
-#lbT table{margin-top:4px}
+.lbl{margin-top:4px}
+.lbr{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:10px}
+.lbr.lbhd{font-size:13px;color:var(--mute);padding-block:4px;border-radius:0}
+.lbr .rk{font:700 24px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.lbr.top1 .rk{color:#c99a06}.lbr.top2 .rk{color:#8c9aa5}.lbr.top3 .rk{color:#b06a35}
+.lbr.me{background:light-dark(#eef8d0,#1d2a12)}
+.lbn{display:grid;gap:2px;min-width:0}.lbn>span{overflow-wrap:anywhere}.lbn small{color:var(--mute);font-size:13px}
+.lbr .v{font:700 20px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.lbr.lbhd .v{font:inherit}
 #lbT td.rk{font:700 22px "Barlow Condensed",sans-serif;width:2.2em;color:var(--mute)}
 #lbT tr.top1 td.rk{color:#c99a06}#lbT tr.top2 td.rk{color:#8c9aa5}#lbT tr.top3 td.rk{color:#b06a35}
 #lbT tr.me td{background:light-dark(#eef8d0,#1d2a12)}
@@ -282,7 +307,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .fine{font-size:13px;color:var(--mute);margin:10px 0 0}
 </style>
 <style>
-.feed{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,300px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;align-items:start}
+.feed{display:grid;grid-auto-flow:column;grid-auto-columns:min(300px,82vw);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;align-items:start}
 .fc{scroll-snap-align:start;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
 .fc.tuttu{border-color:var(--win)}.fc.yatti{border-color:var(--lose)}.fc.iade{border-color:var(--void)}
 .fch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 12px}
@@ -355,7 +380,8 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .prb{display:grid;gap:6px;margin-bottom:14px;font-size:15px}
 .prh{font:700 20px/1.2 "Barlow Condensed",sans-serif;margin:16px 0 8px}
 .prc .fc{max-width:340px}
-.prof .ak b{font-size:24px}
+.prof .ak b{font-size:22px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.prof{padding:10px 8px}.prof .akr{grid-template-columns:repeat(2,minmax(0,1fr))}.prof .ak{padding:10px 12px}}
 </style>
 <div class="prof" id="prof" role="dialog" aria-modal="true" aria-labelledby="prT" hidden>
  <div class="panel"><div class="prhd"><h2 id="prT">Profil</h2><button type="button" id="prX">Kapat</button></div><div id="prB"></div></div>
@@ -640,7 +666,7 @@ function renderLb(){const T=$('#lbT');if(mode!=='db'){T.innerHTML='<p class="fin
  rows.sort((x,y)=>(y.v[lbM]??-Infinity)-(x.v[lbM]??-Infinity));
  const fmt=r=>{const v=r.v[lbM];if(v==null)return'—';if(lbM==='net')return'<span class="'+(v>0?'pos':v<0?'neg':'')+'">'+(v>0?'+':v<0?'−':'')+tl(Math.abs(v))+'</span>';if(lbM==='avg')return od(v);if(lbM==='hit')return Math.round(v*100)+'%';return String(v)};
  const hd={net:'Net kâr',avg:'Ort. oran',hit:'Tutma',won:'Tutan'}[lbM];
- T.innerHTML='<table class="stack"><thead><tr><th>#</th><th>Kullanıcı</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">'+hd+'</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i<3&&r.v[lbM]!=null?'top'+(i+1):'')+(r.id===myUid?' me':'')+'"><td class="rk">'+(i+1)+'</td><td><button type="button" class="pn" data-prof="'+esc(r.id)+'">'+esc(r.name)+'</button>'+badgeHtml(r.id)+(r.id===myUid?' (sen)':'')+'</td><td>'+r.a.n+'</td><td>'+r.a.t+' / '+r.a.y+'</td><td class="v">'+fmt(r)+'</td></tr>').join('')+'</tbody></table>'}
+ T.innerHTML='<div class="lbl"><div class="lbr lbhd"><span>#</span><span>Kullanıcı</span><span class="v">'+hd+'</span></div>'+rows.map((r,i)=>'<div class="lbr '+(i<3&&r.v[lbM]!=null?'top'+(i+1):'')+(r.id===myUid?' me':'')+'"><span class="rk">'+(i+1)+'</span><span class="lbn"><span><button type="button" class="pn" data-prof="'+esc(r.id)+'">'+esc(r.name)+'</button>'+badgeHtml(r.id)+(r.id===myUid?' <small>(sen)</small>':'')+'</span><small>'+r.a.n+' kupon · '+r.a.t+' tuttu, '+r.a.y+' yattı</small></span><span class="v">'+fmt(r)+'</span></div>').join('')+'</div>'}
 $('#lbT').addEventListener('click',e=>{const b=e.target.closest('[data-prof]');if(b)openProf(b.dataset.prof)});
 $('#lbP').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;lbP=b.dataset.p;for(const x of document.querySelectorAll('#lbP button'))x.setAttribute('aria-pressed',x===b);renderLb()});
 $('#lbM').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;lbM=b.dataset.m;for(const x of document.querySelectorAll('#lbM button'))x.setAttribute('aria-pressed',x===b);renderLb()});
