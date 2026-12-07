@@ -96,7 +96,8 @@ input,select,textarea{min-height:44px;font-size:16px;border:1px solid var(--line
 h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 14px}
 label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weight:500}
 .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
-.mrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;margin-bottom:6px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.mrow .rl{grid-column:1/4;min-height:40px;padding:6px 10px}
 .mrow button{padding:0;font-size:20px;color:var(--mute)}
 .mh{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;font-size:13px;color:var(--mute)}
 .add{width:100%;border-style:dashed;margin:4px 0 14px;color:var(--mute)}
@@ -497,8 +498,10 @@ function renderHist(){
 }
 
 /* ---- form ---- */
-function addRow(m={}){const d=document.createElement('div');d.className='mrow';d.innerHTML='<input class="rn" placeholder="Ev - Deplasman" aria-label="Maç" value="'+esc(m.n||'')+'"><input class="rp" placeholder="MS 1" aria-label="Tahmin" value="'+esc(m.p||'')+'"><input class="ro" inputmode="decimal" placeholder="1,85" aria-label="Oran" value="'+(m.o?od(m.o):'')+'"><button type="button" class="rx" aria-label="Maçı sil">×</button>';d.dataset.s=m.s||'B';d.dataset.lg=m.lg||'';$('#rows').append(d);calc()}
-function readForm(){const ms=[...document.querySelectorAll('#rows .mrow')].map(r=>({n:r.querySelector('.rn').value.trim(),p:r.querySelector('.rp').value.trim(),o:parse(r.querySelector('.ro').value),s:r.dataset.s||'B',lg:r.dataset.lg||''})).filter(m=>m.n||m.p||!isNaN(m.o));return{date:$('#fD').value,stake:parse($('#fS').value),note:$('#fN').value.trim(),matches:ms}}
+function addRow(m={}){const d=document.createElement('div');d.className='mrow';d.innerHTML='<input class="rn" placeholder="Ev - Deplasman" aria-label="Maç" value="'+esc(m.n||'')+'"><input class="rp" placeholder="MS 1" aria-label="Tahmin" value="'+esc(m.p||'')+'"><input class="ro" inputmode="decimal" placeholder="1,85" aria-label="Oran" value="'+(m.o?od(m.o):'')+'"><button type="button" class="rx" aria-label="Maçı sil">×</button><select class="rl" aria-label="Lig">'+lgOpts(m.lg)+'</select>';d.dataset.s=m.s||'B';$('#rows').append(d);calc()}
+const LIGLER=['Süper Lig','1. Lig','Türkiye Kupası','Şampiyonlar Ligi','Avrupa Ligi','Konferans Ligi','Premier Lig','La Liga','Serie A','Bundesliga','Ligue 1','Diğer'];
+function lgOpts(v){const l=LIGLER.slice();if(v&&!l.includes(v))l.splice(l.length-1,0,v);return '<option value=""'+(v?'':' selected')+' disabled>Lig seç…</option>'+l.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('')}
+function readForm(){const ms=[...document.querySelectorAll('#rows .mrow')].map(r=>({n:r.querySelector('.rn').value.trim(),p:r.querySelector('.rp').value.trim(),o:parse(r.querySelector('.ro').value),s:r.dataset.s||'B',lg:r.querySelector('.rl').value||''})).filter(m=>m.n||m.p||!isNaN(m.o));return{date:$('#fD').value,stake:parse($('#fS').value),note:$('#fN').value.trim(),matches:ms}}
 function calc(){const f=readForm();const ok=f.matches.length&&f.matches.every(m=>m.o>=1);const o=ok?f.matches.reduce((a,m)=>a*m.o,1):NaN;$('#fO').textContent=ok?od(o):'—';$('#fW').textContent=ok&&f.stake>0?tl(o*f.stake):'—';
  const old=editing?(coupons.find(c=>c.id===editing)?.stake||0):0;const b=balance()+old;$('#fWarn').textContent=f.stake>0&&f.stake>b?'Bakiye yetersiz ('+tl(b)+'). Kaydedersen bakiye eksiye düşer.':''}
 function resetForm(){editing=null;$('#f').reset();$('#fD').value=today();$('#rows').innerHTML='';addRow();$('#fT').textContent='Yeni kupon';$('#fGo').textContent='Kuponu kaydet';$('#fErr').textContent='';phMsg('');calc();watchFx();renderFx()}
@@ -533,12 +536,13 @@ $('#fD').addEventListener('change',watchFx);
 $('#fxList').addEventListener('click',e=>{const b=e.target.closest('.fm');if(!b)return;const n=b.dataset.n;
  const rs=[...document.querySelectorAll('#rows .mrow')];const ex=rs.find(r=>r.querySelector('.rn').value.trim()===n);if(ex){ex.querySelector('.rp').focus();return}
  let r=rs.find(r=>!r.querySelector('.rn').value.trim());if(!r){addRow();r=$('#rows').lastElementChild}
- r.querySelector('.rn').value=n;r.dataset.lg=b.dataset.lg||'';calc();renderFx();r.querySelector('.rp').focus()});
+ r.querySelector('.rn').value=n;{const sl=r.querySelector('.rl'),lg=b.dataset.lg||'';if(lg){if(![...sl.options].some(o=>o.value===lg))sl.add(new Option(lg,lg),sl.options.length-1);sl.value=lg}}calc();renderFx();r.querySelector('.rp').focus()});
 $('#rows').addEventListener('input',()=>{if(!$('#fxBox').hidden)renderFx()});
 $('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();const er=$('#fErr');
  if(!(f.stake>0))return er.textContent='Geçerli bir bahis tutarı gir.';
  if(!f.matches.length)return er.textContent='En az bir maç ekle.';
  if(f.matches.some(m=>!m.n))return er.textContent='Her maçın adını yaz.';
+ if(f.matches.some(m=>!m.lg))return er.textContent='Her maç için lig seç.';
  if(f.matches.some(m=>!(m.o>=1)))return er.textContent='Her maç için 1,00 veya üstü bir oran gir.';
  const prev=editing&&coupons.find(c=>c.id===editing);
  const c={id:prev?prev.id:rid('k-'),created:prev?prev.created:Date.now(),date:f.date||today(),stake:Math.round(f.stake*100)/100,note:f.note,matches:f.matches.map(m=>({n:m.n,p:m.p,o:Math.round(m.o*100)/100,s:m.s,lg:m.lg||''}))};
@@ -690,7 +694,7 @@ async function openProf(uid){const lr=lbRows.find(r=>r.id===uid);const name=lr&&
  $('#prB').innerHTML=(bd.length?'<div class="prb">'+bd.map(x=>'<div><span class="bdg" style="font-size:22px">'+esc(x.e)+'</span> '+esc(x.t)+'</div>').join('')+'</div>':'')+
   '<div class="akr">'+[['Kupon',a.n],['Tuttu / Yattı',t+' / '+y],['Tutma oranı',(t+y)?'%'+Math.round(t/(t+y)*100):'—'],['Net kâr / zarar',(net>0?'+':net<0?'−':'')+tl(Math.abs(net))],['Tutanların ort. oranı',a.t?od(a.os/a.t):'—'],['En uzun seri',lng?lng+' kupon üst üste':'—'],['Şu anki seri',cur?cur+' kupon':'—'],['En çok oynadığı lig',topLg?esc(topLg[0])+' ('+topLg[1]+' maç)':'—']].map(([k,v])=>'<div class="ak"><b class="num">'+v+'</b><span>'+k+'</span></div>').join('')+'</div>'+
   '<h3 class="prh">En yüksek oranlı tutan kuponu</h3>'+(best?'<div class="prc">'+cardHtml({...best,key:best.id},{plain:true})+'</div>':'<p class="fine">Henüz tutan kuponu yok.</p>')+
-  '<p class="fine">Lig bilgisi, maçlar listeden seçildiğinde kaydedilir.</p>'}
+  ''}
 function closeProf(){$('#prof').hidden=true;document.body.style.overflow=''}
 $('#prX').onclick=closeProf;$('#prof').addEventListener('click',e=>{if(e.target.id==='prof')closeProf()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#prof').hidden)closeProf()});
