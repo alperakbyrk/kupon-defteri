@@ -140,7 +140,8 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
 </style>
 <main class="wrap main">
  <div class="side">
- <div class="nbr"><button type="button" class="newb" id="newBtn" aria-expanded="false" aria-controls="formPanel">+ Yeni kupon</button></div>
+ <div class="nbr"><button type="button" class="newb" id="newBtn" aria-expanded="false" aria-controls="formPanel">+ Yeni kupon</button><button type="button" class="phb" id="phBtn" hidden>Fotoğraftan ekle</button></div>
+ <input type="file" id="phIn" accept="image/*" hidden>
  <section class="panel" id="formPanel" aria-labelledby="fT" hidden>
   <h2 id="fT">Yeni kupon</h2>
   <div class="phm" id="phMsg" role="status" hidden></div>
@@ -389,7 +390,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFirestore,doc as fsDoc,collection as fsCol,setDoc,deleteDoc,onSnapshot,query,orderBy,limit,where,getDocs} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import {firebaseConfig} from './firebase-config.js';
+import {firebaseConfig,readerUrl} from './firebase-config.js';
 const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fbDb=getFirestore(fbApp);
 const EMAIL_DOMAIN='@kupondefteri.app';
 /* claude db arayüzüne benzer küçük sarmalayıcı */
@@ -516,6 +517,28 @@ $('#fCancel').onclick=()=>{resetForm();closeForm()};
 /* ---- fotoğraftan kupon ---- */
 let smp=null;
 const phMsg=(t,cl)=>{const m=$('#phMsg');m.hidden=!t;m.textContent=t||'';m.className='phm'+(cl?' '+cl:'')};
+async function toJpeg(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,1568/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*sc));c.height=Math.max(1,Math.round(bmp.height*sc));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85).split(',')[1]}
+$('#phBtn').onclick=()=>$('#phIn').click();
+$('#phIn').addEventListener('change',async()=>{const f=$('#phIn').files[0];$('#phIn').value='';if(!f||!readerUrl)return;
+ resetForm();openForm();$('#phBtn').disabled=true;phMsg('Kupon fotoğrafı okunuyor… Bu birkaç saniye sürebilir.');$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'});
+ try{const u=fbAuth.currentUser;if(!u)throw{code:'auth'};const tok=await u.getIdToken();const img=await toJpeg(f);
+  const res=await fetch(readerUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({image:img})});
+  const r=await res.json().catch(()=>({}));if(!res.ok)throw{code:r.error||('http'+res.status)};
+  const ms=(r&&Array.isArray(r.matches)?r.matches:[]).map(m=>({n:String(m&&m.n||'').trim().slice(0,120),p:String(m&&m.p||'').trim().slice(0,60),o:Number(m&&m.o)})).filter(m=>m.n);
+  if(!ms.length){phMsg('Fotoğrafta kupon bilgisi okunamadı. Daha net bir fotoğraf dene ya da elle gir.','bad');return}
+  $('#rows').innerHTML='';ms.forEach(m=>addRow({n:m.n,p:m.p,o:m.o>=1?m.o:undefined}));
+  const st=Number(r.stake);if(st>0)$('#fS').value=nf.format(st);
+  if(typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)){$('#fD').value=r.date;watchFx()}
+  calc();
+  const miss=ms.filter(m=>!(m.o>=1)).length,prod=ms.reduce((a,m)=>a*(m.o>=1?m.o:1),1),tot=Number(r.total);
+  let msg=ms.length+' maç okundu. Her maç için ligi seç, bilgileri kontrol et ve "Kuponu kaydet"e bas.';
+  if(!(st>0))msg+=' Bahis tutarı okunamadı, elle gir.';
+  if(miss)msg+=' '+miss+' maçın oranı okunamadı.';
+  else if(tot>1&&Math.abs(tot-prod)/tot>0.02)msg+=' Kupondaki toplam oran '+od(tot)+', maç oranlarının çarpımı '+od(prod)+'. Oranları kontrol et.';
+  phMsg(msg,miss||!(st>0)?'':'ok');
+ }catch(e){const c=e&&e.code;
+  phMsg(c==='limit'?'Bugünkü fotoğraf okuma sınırına ulaştın. Kuponu elle girebilir ya da yarın tekrar deneyebilirsin.':c==='auth'?'Oturumun kapanmış, sayfayı yenileyip tekrar giriş yap.':c==='image'?'Bu dosya kullanılamadı. JPEG veya PNG bir fotoğraf dene.':'Kupon okunamadı. Tekrar dene ya da elle gir.','bad');
+ }finally{$('#phBtn').disabled=false}});
 
 /* ---- günün maçları ---- */
 let fdb=null,fx,fxDate=null,fxUnsub=null;
@@ -728,7 +751,7 @@ let started=false;
 function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot').hidden=true;
  authName=authName||u.displayName||String(u.email||'').split('@')[0];
  const uid=u.uid;const tm=setTimeout(()=>{if(!snapOk)sync('Kayıtlara henüz ulaşılamadı, bekleniyor…')},10000);let snapOk=false;
- col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();W.feed(r=>{feedRows=r;renderFeed();renderLb()},()=>{feedRows=[];renderFeed()});W.rows('open',r=>{openRows=r;renderFeed();syncOpen()},()=>{openRows=[];renderFeed()});W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});W.myFeedIds(uid).then(s=>{pubIds=s;syncFeed()}).catch(()=>{});
+ col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();if(readerUrl)$('#phBtn').hidden=false;W.feed(r=>{feedRows=r;renderFeed();renderLb()},()=>{feedRows=[];renderFeed()});W.rows('open',r=>{openRows=r;renderFeed();syncOpen()},()=>{openRows=[];renderFeed()});W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});W.myFeedIds(uid).then(s=>{pubIds=s;syncFeed()}).catch(()=>{});
  col.onSnapshot(snap=>{
   const cs=[];let mv=null;
   for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta')mv=Array.isArray(v.moves)?v.moves:[];else if(d.id.startsWith('k-')&&Array.isArray(v.matches))cs.push({...v,matches:v.matches.map(m=>({...m})),stake:Number(v.stake)||0})}

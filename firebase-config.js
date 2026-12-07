@@ -7,3 +7,6 @@ export const firebaseConfig = {
   messagingSenderId: "939310109526",
   appId: "1:939310109526:web:e968cceea459558c08bcf7"
 };
+
+// Fotoğraftan kupon okuma sunucusunun adresi (Cloudflare Worker). Boşsa fotoğraf düğmesi görünmez.
+export const readerUrl = "";
