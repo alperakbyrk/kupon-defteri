@@ -9,4 +9,4 @@ export const firebaseConfig = {
 };
 
 // Fotoğraftan kupon okuma sunucusunun adresi (Cloudflare Worker). Boşsa fotoğraf düğmesi görünmez.
-export const readerUrl = "";
+export const readerUrl = "https://restless-meadow-ce44kuponokuyucu.mustafaalper-aa.workers.dev";
