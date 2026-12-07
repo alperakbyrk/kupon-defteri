@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kupon Defteri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sharp personal ledger for a bettor; quick to use, no fuss.
+   IDEA: the paper betting slip — each coupon is a printed slip with dashed tear lines.
+   PICTURE: the live wallet balance large on a pitch-green band, with the new-slip form and slips beneath.
+   COLOUR and TYPE: pitch green dominant, chalk white, lime-yellow accent; red for lost. Barlow Condensed numerals + Barlow.
+   LAYOUT: green band (balance + stats) / two columns: new slip form | slip list / wallet history. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f1,#0d1511);--card:light-dark(#fff,#16211b);--ink:light-dark(#122019,#e8efe9);--mute:light-dark(#5d6d63,#93a59a);--line:light-dark(#dbe3dc,#28362e);--pitch:#0b5235;--pitch2:#0e6642;--acc:#d7f24a;--win:light-dark(#0f7a45,#4fd18b);--lose:light-dark(#c62f2f,#ff7272);--wait:light-dark(#9a6b00,#f0c45a);--void:light-dark(#5d6d63,#a4b3a9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;width:100%}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.auth{position:fixed;inset:0;z-index:20;background:var(--pitch);display:grid;place-items:center;padding:16px;overflow-y:auto}
+.auth[hidden]{display:none}
+.auth .panel{width:min(400px,100%)}
+.auth .ah{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.auth .sub{color:var(--mute);margin:0 0 16px}
+.auth .tog{margin-bottom:16px}.auth .tog button{flex:1}
+.auth label{margin-top:12px}
+.auth .go{width:100%;margin-top:6px}
+.boot{position:fixed;inset:0;z-index:21;background:var(--pitch);color:#cfe6d8;display:grid;place-items:center;font:600 18px Barlow,sans-serif}
+.boot[hidden]{display:none}
+</style>
+<div class="boot" id="boot">Yükleniyor…</div>
+<div class="auth" id="auth" hidden>
+ <form class="panel" id="authF" novalidate>
+  <h1 class="ah">Kupon Defteri</h1>
+  <p class="sub">Kuponlarını kaydet, arkadaşlarınla sıralamada yarış.</p>
+  <div class="tog" id="aTab"><button type="button" data-t="in" aria-pressed="true">Giriş yap</button><button type="button" data-t="up" aria-pressed="false">Üye ol</button></div>
+  <label for="aU">Kullanıcı adı</label><input id="aU" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">
+  <label for="aP">Şifre</label><input id="aP" type="password" autocomplete="current-password">
+  <div id="aP2w" hidden><label for="aP2">Şifre (tekrar)</label><input id="aP2" type="password" autocomplete="new-password"></div>
+  <div class="err" id="aErr"></div>
+  <button class="go" id="aGo">Giriş yap</button>
+  <p class="fine" id="aHint">Kullanıcı adı 3–20 karakter: harf (Türkçe karakter olmadan), rakam, _ veya . Şifre en az 6 karakter.</p>
+ </form>
+</div>
+
+<style>
+.top{background:var(--pitch);color:#fff;padding:clamp(22px,3.5vw,44px) max(5vw,16px) clamp(20px,3vw,36px);position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border:2px solid rgba(255,255,255,.09);border-radius:50%;pointer-events:none}
+.tg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:end;position:relative;z-index:1}
+.top h1{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 14px;letter-spacing:.01em;color:#cfe6d8}
+.bal-l{font-size:15px;color:#cfe6d8}
+.bal{font-size:clamp(46px,8vw,84px);line-height:1;margin:2px 0 14px;color:#fff}
+.bal.neg{color:#ffb4b4}
+.wb{display:flex;gap:10px;flex-wrap:wrap}
+.wb button{background:var(--acc);color:#13260f;border:0}
+.wb button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.15);border-radius:14px;overflow:hidden}
+.st{background:var(--pitch2);padding:14px 16px}
+.st b{display:block;font-size:28px;line-height:1.1}
+.st span{font-size:14px;color:#cfe6d8}
+.sync{font-size:13px;color:#b9d6c5;margin-top:12px;min-height:20px}
+.hello{font-size:16px;color:#fff;margin:-6px 0 14px;min-height:24px}
+.hello .lnk{min-height:32px;padding:0 10px;margin-left:6px;background:transparent;color:var(--acc);border:1px solid rgba(215,242,74,.5);font-size:14px}
+@media(max-width:760px){.tg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+ <div class="wrap tg">
+  <div>
+   <h1>Kupon Defteri</h1>
+   <div class="hello" id="hello"></div>
+   <div class="bal-l">Cüzdan bakiyesi</div>
+   <div class="bal num" id="bal">0,00 ₺</div>
+   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div>
+  </div>
+  <div>
+   <div class="stats" id="stats"></div>
+   <div class="sync" id="sync">Yükleniyor…</div>
+  </div>
+ </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;padding:28px max(5vw,16px) 12px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 14px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weight:500}
+.r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;margin-bottom:6px}
+.mrow button{padding:0;font-size:20px;color:var(--mute)}
+.mh{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;font-size:13px;color:var(--mute)}
+.add{width:100%;border-style:dashed;margin:4px 0 14px;color:var(--mute)}
+.sum{border-top:2px dashed var(--line);padding-top:12px;margin:14px 0;display:grid;gap:4px}
+.sum div{display:flex;justify-content:space-between;gap:10px}
+.sum .num{font-size:22px}
+.warn{color:var(--lose);font-size:14px;min-height:0}
+.go{width:100%;background:var(--pitch);color:#fff;border:0;font-size:17px}
+.fa{display:flex;gap:8px}.fa .go{flex:1}
+.err{color:var(--lose);font-size:14px;margin-top:8px;min-height:20px}
+.side{display:grid;gap:16px}
+.nbr{display:flex;gap:10px}.nbr .newb{flex:1.4}
+.phb{flex:1;min-height:56px;border-radius:14px;font-size:16px;background:var(--acc);color:#13260f;border:0}
+.phb:disabled{opacity:.6;cursor:wait}
+.phm{border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:15px;background:light-dark(#fff7d6,#2e2810);border:1px solid var(--wait)}
+.phm.ok{background:light-dark(#dcf3e5,#123824);border-color:var(--win)}.phm.bad{background:light-dark(#fbe1e1,#3d1a1a);border-color:var(--lose)}
+.newb{width:100%;min-height:56px;font-size:19px;background:var(--pitch);color:#fff;border:0;border-radius:14px}
+.newb[aria-expanded=true]{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sumh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.sumh h2{margin:0}
+.tog{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tog button{border:0;border-radius:0;min-height:38px;font-size:14px;background:transparent}
+.tog button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sr:last-child{border-bottom:0}
+.sr b{font-weight:600}.sr span{font-size:13px;color:var(--mute)}
+.srv{text-align:right}.srv .num{font-size:20px;display:block;line-height:1.1}
+.srv .pos{color:var(--win)}.srv .neg{color:var(--lose)}
+.bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:3px}.bar i.pos{background:var(--win)}.bar i.neg{background:var(--lose)}.bar i.zero{background:var(--wait)}
+.fx{margin-bottom:14px}
+.fxb{width:100%;background:var(--acc);color:#13260f;border:0}
+#fxBox{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:8px}
+#fxList{max-height:360px;overflow-y:auto;margin-top:8px}
+.lg{font:700 15px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);padding:10px 4px 4px;border-bottom:1px solid var(--line)}
+.fm{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-weight:500;padding:6px 4px}
+.fm .num{color:var(--mute);font-size:16px}
+.fm.on{background:light-dark(#dcf3e5,#123824)}
+.fm.on::after{content:"Eklendi";grid-column:2;font-size:12px;color:var(--win);font-weight:700}
+.fxe{color:var(--mute);font-size:14px;padding:8px 4px}
+</style>
+<main class="wrap main">
+ <div class="side">
+ <div class="nbr"><button type="button" class="newb" id="newBtn" aria-expanded="false" aria-controls="formPanel">+ Yeni kupon</button></div>
+ <section class="panel" id="formPanel" aria-labelledby="fT" hidden>
+  <h2 id="fT">Yeni kupon</h2>
+  <div class="phm" id="phMsg" role="status" hidden></div>
+  <form id="f" autocomplete="off">
+   <div class="r2">
+    <div><label for="fD">Tarih</label><input type="date" id="fD" required></div>
+    <div><label for="fS">Bahis (₺)</label><input id="fS" inputmode="decimal" placeholder="100" required></div>
+   </div>
+   <div class="fx">
+    <button type="button" class="fxb" id="fxBtn" aria-expanded="false">Listeden maç seç</button>
+    <div id="fxBox" hidden>
+     <input id="fxQ" type="search" placeholder="Takım veya lig ara…" aria-label="Maç listesinde ara">
+     <div id="fxList"></div>
+    </div>
+   </div>
+   <div class="mh"><span>Maç</span><span>Tahmin</span><span>Oran</span><span></span></div>
+   <div id="rows"></div>
+   <button type="button" class="add" id="addRow">+ Maç ekle</button>
+   <label for="fN">Not (isteğe bağlı)</label><input id="fN" placeholder="Örn. hafta sonu kombine">
+   <div class="sum">
+    <div><span>Toplam oran</span><span class="num" id="fO">—</span></div>
+    <div><span>Olası kazanç</span><span class="num" id="fW">—</span></div>
+    <div class="warn" id="fWarn"></div>
+   </div>
+   <div class="fa"><button class="go" id="fGo">Kuponu kaydet</button><button type="button" id="fCancel">Vazgeç</button></div>
+   <div class="err" id="fErr"></div>
+  </form>
+ </section>
+ <section class="panel" aria-labelledby="sT">
+  <div class="sumh"><h2 id="sT">Özet</h2><div class="tog" id="tog"><button type="button" data-p="gun" aria-pressed="true">Günlük</button><button type="button" data-p="hafta" aria-pressed="false">Haftalık</button></div></div>
+  <div id="sumL"></div>
+ </section>
+ </div>
+
+<style>
+.lh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.lh h2{margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{min-height:38px;border-radius:99px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#q{max-width:240px}
+.kt{margin:0 0 14px}
+.kb{width:100%;display:flex;align-items:center;gap:12px;min-height:60px;border-radius:14px;padding:0 18px;font:700 26px/1.1 "Barlow Condensed",sans-serif;text-align:left}
+.kb .kc{flex:1;font:500 15px/1.3 Barlow,sans-serif;color:var(--mute)}
+.kb .kar{font:600 15px Barlow,sans-serif;color:light-dark(#0e6642,#7fd8a6);border:1px solid currentColor;border-radius:8px;padding:4px 12px}
+.kb[aria-expanded=true] .kar{color:var(--mute)}
+.slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.slip{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.slip::before{content:"";display:block;height:6px;background:var(--wait)}
+.slip.tuttu::before{background:var(--win)}.slip.yatti::before{background:var(--lose)}.slip.iade::before{background:var(--void)}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 8px;gap:8px}
+.sh small{color:var(--mute);font-size:14px}
+.badge{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.b-tuttu{color:var(--win)}.b-yatti{color:var(--lose)}.b-bekliyor{color:var(--wait)}.b-iade{color:var(--void)}
+.slip.tuttu{border:2px solid var(--win);background:light-dark(#effaf3,#0f2a1b)}
+.slip.yatti{border:2px solid var(--lose);background:light-dark(#fdf1f1,#2b1313)}
+.slip.tuttu::before,.slip.yatti::before{height:10px}
+.slip.tuttu .badge,.slip.yatti .badge{color:#fff;font-size:16px;padding:5px 16px}
+.slip.tuttu .badge{background:var(--win);border-color:var(--win)}.slip.yatti .badge{background:var(--lose);border-color:var(--lose)}
+.slip.tuttu .sf{background:var(--win);color:#fff}.slip.yatti .sf{background:var(--lose);color:#fff}
+.slip.tuttu .sf span,.slip.yatti .sf span{color:rgba(255,255,255,.85)}
+.slip.tuttu .sf .num,.slip.yatti .sf .num{color:#fff}
+.slip.tuttu .sf>div:last-child .num,.slip.yatti .sf>div:last-child .num{font-size:24px}
+.slip.tuttu .sa,.slip.yatti .sa,.slip.tuttu .lock,.slip.yatti .lock{padding-top:10px}
+.note{padding:0 16px 6px;font-size:14px;color:var(--mute)}
+.m{padding:10px 16px;border-top:1px dashed var(--line)}
+.mt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mt strong{font-weight:600;overflow-wrap:anywhere}
+.mt .num{font-size:19px}
+.mp{font-size:14px;color:var(--mute);margin-bottom:6px}
+.m{transition:background .2s}
+.m.s-W{background:light-dark(#dcf3e5,#123824);box-shadow:inset 5px 0 var(--win)}
+.m.s-L{background:light-dark(#fbe1e1,#3d1a1a);box-shadow:inset 5px 0 var(--lose)}
+.m.s-I{background:light-dark(#eceeeb,#1f2622);box-shadow:inset 5px 0 var(--void)}
+.m.s-W .mt strong,.m.s-W .mt .num{color:var(--win)}.m.s-L .mt strong,.m.s-L .mt .num{color:var(--lose)}.m.s-I .mt strong{color:var(--void);text-decoration:line-through}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{min-height:36px;font-size:14px;padding:0 10px;border-radius:8px;flex:1}
+.seg button[aria-pressed=true].w{background:var(--win);color:#fff;border-color:var(--win)}
+.seg button[aria-pressed=true].l{background:var(--lose);color:#fff;border-color:var(--lose)}
+.seg button[aria-pressed=true].i{background:var(--void);color:#fff;border-color:var(--void)}
+.sf{border-top:2px dashed var(--line);padding:12px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sf span{display:block;font-size:13px;color:var(--mute)}
+.sf .num{font-size:20px}
+.sa{display:flex;gap:6px;padding:0 16px 14px}
+.sa button{min-height:38px;font-size:14px;flex:1;color:var(--mute)}
+.pgnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.pgnav button{min-height:40px}.pgnav button:disabled{opacity:.4;cursor:default}
+#pgInfo{font-size:18px;color:var(--mute)}
+.cols{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 16px)/2);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;align-items:start}
+@media(max-width:1180px){.cols{grid-auto-columns:100%}}
+.col{scroll-snap-align:start;display:grid;gap:14px;align-content:start}
+.col .dh{margin:6px 0 0}
+.dh.dc{border-bottom-width:1px;padding-bottom:4px}.dh.dc h3{font-size:17px;color:var(--mute)}
+.col .slip{height:420px;display:flex;flex-direction:column}
+.col .slip>.ms{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.col .slip>.sf,.col .slip>.sa,.col .slip>.lock,.col .slip>.sh,.col .slip>.note{flex:none}
+.col .slip>.note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.dh h3{margin:0;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+.dh .ds{font-size:14px;color:var(--mute);display:flex;gap:4px 14px;flex-wrap:wrap}
+.dh .ds b{font-family:"Barlow Condensed",sans-serif;font-size:17px;color:var(--ink)}
+.dh .ds b.pos{color:var(--win)}.dh .ds b.neg{color:var(--lose)}
+.lock{padding:0 16px 14px;font-size:13px;color:var(--mute);text-align:center}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:32px 20px;text-align:center;color:var(--mute)}
+</style>
+ <section aria-labelledby="lT">
+  <h2 id="lT" class="kt"><button type="button" class="kb" id="kBtn" aria-expanded="false" aria-controls="kBody"><span>Kuponlarım</span><span class="kc" id="kCnt"></span><span class="kar" aria-hidden="true">Aç</span></button></h2>
+  <div id="kBody" hidden>
+  <div class="lh"><input id="q" type="search" placeholder="Takım ara…" aria-label="Takım ara"></div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+  </div>
+ </section>
+</main>
+
+<style>
+.hist{padding:16px max(5vw,16px) 48px}
+details.panel summary{cursor:pointer;font:700 22px/1.2 "Barlow Condensed",sans-serif;min-height:32px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:right}
+td button{min-height:36px;font-size:13px;color:var(--mute)}
+.pos{color:var(--win)}.neg{color:var(--lose)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<style>
+.lbw{padding:16px max(5vw,16px) 0}
+.lbh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.lbh h2{margin:0}
+.lbm{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.lbm button{min-height:38px;border-radius:99px;font-size:14px}
+.lbm button[aria-pressed=true]{background:var(--pitch);color:#fff;border-color:var(--pitch)}
+#lbT table{margin-top:4px}
+#lbT td.rk{font:700 22px "Barlow Condensed",sans-serif;width:2.2em;color:var(--mute)}
+#lbT tr.top1 td.rk{color:#c99a06}#lbT tr.top2 td.rk{color:#8c9aa5}#lbT tr.top3 td.rk{color:#b06a35}
+#lbT tr.me td{background:light-dark(#eef8d0,#1d2a12)}
+#lbT td.v{font:700 20px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.fine{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<section class="wrap lbw" aria-labelledby="lbTi">
+ <div class="panel">
+  <div class="lbh"><h2 id="lbTi">Sıralama</h2><div class="tog" id="lbP"><button type="button" data-p="gun" aria-pressed="true">Bugün</button><button type="button" data-p="hafta" aria-pressed="false">Bu hafta</button><button type="button" data-p="ay" aria-pressed="false">Bu ay</button><button type="button" data-p="hep" aria-pressed="false">Tümü</button></div></div>
+  <div class="lbm" id="lbM"><button type="button" data-m="net" aria-pressed="true">Net kâr</button><button type="button" data-m="avg" aria-pressed="false">Tutanların ort. oranı</button><button type="button" data-m="hit" aria-pressed="false">Tutma oranı</button><button type="button" data-m="won" aria-pressed="false">Tutan kupon</button></div>
+  <div id="lbT"><p class="fine">Yükleniyor…</p></div>
+  <p class="fine">Sıralamada yalnızca kullanıcı adın ve günlük toplamların (kupon sayısı, bahis, kazanç, oran ortalaması) görünür. Kuponların ve cüzdanın başkalarına görünmez.</p>
+ </div>
+</section>
+
+<section class="wrap hist">
+ <details class="panel" id="histBox">
+  <summary>Cüzdan hareketleri</summary>
+  <div id="hist"></div>
+ </details>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:10}
+.dlg.on{display:grid}
+.dlg .panel{width:min(420px,100%)}
+.dlg p{margin:0 0 14px}
+.da{display:flex;gap:8px;margin-top:14px}.da button{flex:1}
+.da .go.red{background:var(--lose)}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dT">
+ <div class="panel">
+  <h2 id="dT"></h2>
+  <div id="dB"></div>
+  <div class="err" id="dErr"></div>
+  <div class="da"><button type="button" id="dNo">Vazgeç</button><button type="button" class="go" id="dOk">Tamam</button></div>
+ </div>
+</div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore,doc as fsDoc,collection as fsCol,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {firebaseConfig} from './firebase-config.js';
+const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fbDb=getFirestore(fbApp);
+const EMAIL_DOMAIN='@kupondefteri.app';
+/* claude db arayüzüne benzer küçük sarmalayıcı */
+const wrapDoc=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
+const W={
+ collection:p=>({doc:id=>({set:v=>setDoc(fsDoc(fbDb,p,id),v),delete:()=>deleteDoc(fsDoc(fbDb,p,id))}),
+  onSnapshot:(cb,err)=>onSnapshot(fsCol(fbDb,p),s=>cb({docs:s.docs.map(wrapDoc),metadata:s.metadata}),err)}),
+ doc:p=>({set:v=>setDoc(fsDoc(fbDb,p),v),onSnapshot:(cb,err)=>onSnapshot(fsDoc(fbDb,p),s=>cb(wrapDoc(s)),err)})
+};
+let authName=null;
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tl=n=>nf.format(n)+' ₺';
+const od=n=>nf.format(n);
+const parse=v=>{let s=String(v??'').trim().replace(/\s|₺/g,'');if(!s)return NaN;if(s.includes(',')){s=s.replace(/\./g,'').replace(',','.')}else if(/^\d{1,3}(\.\d{3})+$/.test(s)){s=s.replace(/\./g,'')}return Number(s)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?m[3]+'.'+m[2]+'.'+m[1]:esc(s)};
+const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let coupons=[],moves=[],mode='wait',col=null,editing=null,filter='all';
+const LS='kuponDefteri.v1';
+
+/* ---- hesaplar ---- */
+const status=c=>{const ss=(c.matches||[]).map(m=>m.s||'B');if(!ss.length)return'bekliyor';if(ss.includes('L'))return'yatti';if(ss.includes('B'))return'bekliyor';if(ss.every(s=>s==='I'))return'iade';return'tuttu'};
+const totalOdds=c=>(c.matches||[]).reduce((a,m)=>a*(Number(m.o)||1),1);
+const effOdds=c=>(c.matches||[]).reduce((a,m)=>a*(m.s==='I'?1:(Number(m.o)||1)),1);
+const payout=c=>{const s=status(c);return s==='tuttu'?c.stake*effOdds(c):s==='iade'?c.stake:0};
+const LBL={tuttu:'Tuttu',yatti:'Yattı',bekliyor:'Bekliyor',iade:'İade'};
+function balance(){let b=0;for(const m of moves)b+=m.type==='yatir'?m.amount:-m.amount;for(const c of coupons)b+=payout(c)-c.stake;return b}
+
+/* ---- render ---- */
+function render(){
+ const b=balance();const be=$('#bal');be.textContent=tl(b);be.classList.toggle('neg',b<0);
+ let st=0,won=0,settledStake=0,t=0,y=0,pend=0,oSum=0;
+ for(const c of coupons){const s=status(c);st+=c.stake;won+=payout(c);if(s==='bekliyor')pend+=c.stake;else settledStake+=c.stake;if(s==='tuttu'){t++;oSum+=effOdds(c)}if(s==='yatti')y++}
+ const net=won-settledStake;
+ $('#stats').innerHTML=[
+  ['Net kâr / zarar',(net>0?'+':'')+tl(net)],
+  ['Tutma oranı',(t+y)?Math.round(t/(t+y)*100)+'% ('+t+'/'+(t+y)+')':'—'],
+  ['Tutanların ortalama oranı',t?od(oSum/t):'—'],
+  ['Bekleyen kuponlarda',tl(pend)]
+ ].map(([k,v])=>'<div class="st"><b class="num">'+esc(v)+'</b><span>'+k+'</span></div>').join('');
+ const cnt={all:coupons.length,bekliyor:0,tuttu:0,yatti:0,iade:0};coupons.forEach(c=>cnt[status(c)]++);
+ $('#kCnt').textContent=coupons.length?coupons.length+' kupon'+(cnt.bekliyor?' · '+cnt.bekliyor+' bekleyen':''):'Henüz kupon yok';
+ $('#chips').innerHTML=[['all','Tümü'],['bekliyor','Bekleyen'],['tuttu','Tutan'],['yatti','Yatan'],['iade','İade']].filter(([k])=>k!=='iade'||cnt.iade).map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+l+' · '+cnt[k]+'</button>').join('');
+ const q=$('#q').value.trim().toLocaleLowerCase('tr');
+ const list=coupons.filter(c=>(filter==='all'||status(c)===filter)&&(!q||(c.matches||[]).some(m=>(m.n+' '+m.p).toLocaleLowerCase('tr').includes(q))||(c.note||'').toLocaleLowerCase('tr').includes(q)))
+  .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));
+ _ln=list.length; const byDay=new Map();for(const c of list){if(!byDay.has(c.date))byDay.set(c.date,[]);byDay.get(c.date).push(c)}
+ const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
+ const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
+ $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
+ renderHist();renderSum();pushLb();
+ const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
+}
+const PER=5;
+$('#kBtn').onclick=()=>{const b=$('#kBody'),o=b.hidden;b.hidden=!o;$('#kBtn').setAttribute('aria-expanded',o);$('#kBtn .kar').textContent=o?'Kapat':'Aç';if(o)pgUpdate()};
+function pgStep(){const c=$('#cols');const f=c&&c.firstElementChild;return f?f.getBoundingClientRect().width+16:1}
+function pgUpdate(){const c=$('#cols'),i=$('#pgInfo');if(!c||!i)return;const n=c.children.length,st=pgStep(),vis=Math.max(1,Math.round((c.clientWidth+16)/st)),a=Math.min(n-1,Math.round(c.scrollLeft/st));const total=list_n();i.textContent=(a*PER+1)+'–'+Math.min(total,(a+vis)*PER)+' / '+total;$('#pgPrev').disabled=a<=0;$('#pgNext').disabled=a+vis>=n}
+let _ln=0;const list_n=()=>_ln;
+$('#list').addEventListener('click',e=>{const b=e.target.closest('#pgPrev,#pgNext');if(!b)return;$('#cols').scrollBy({left:(b.id==='pgNext'?1:-1)*pgStep(),behavior:'smooth'})});
+$('#list').addEventListener('scroll',e=>{if(e.target.id==='cols')pgUpdate()},true);
+$('#list').addEventListener('keydown',e=>{if(e.target.id!=='cols')return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.target.scrollBy({left:(e.key==='ArrowRight'?1:-1)*pgStep(),behavior:'smooth'})}});
+new ResizeObserver(()=>pgUpdate()).observe($('#list'));
+function dayLabel(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return esc(s);const d=new Date(+m[1],m[2]-1,+m[3]);const t=today();const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');const base=d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'});return s===t?'Bugün · '+base:s===ys?'Dün · '+base:base}
+function dayHead(d,cs,cont){if(cont)return '<div class="dh dc"><h3>'+dayLabel(d)+'</h3><span class="ds">devamı</span></div>';let st=0,pay=0,set=0,pend=0,t=0,y=0;for(const c of cs){const s=status(c);st+=c.stake;pay+=payout(c);if(s==='bekliyor')pend+=c.stake;else set+=c.stake;if(s==='tuttu')t++;if(s==='yatti')y++}const net=pay-set;
+ return '<div class="dh"><h3>'+dayLabel(d)+'</h3><div class="ds"><span>'+cs.length+' kupon'+(t||y?' · '+t+' tuttu, '+y+' yattı':'')+'</span><span>Bahis <b>'+tl(st)+'</b></span>'+(set?'<span>Günün neti <b class="'+(net>0?'pos':net<0?'neg':'')+'">'+(net>0?'+':net<0?'−':'')+tl(Math.abs(net))+'</b></span>':'')+(pend?'<span>Bekleyen <b>'+tl(pend)+'</b></span>':'')+'</div></div>'}
+function slip(c){
+ const s=status(c),n=(c.matches||[]).length;
+ const ms=(c.matches||[]).map((m,i)=>'<div class="m s-'+(m.s||'B')+'"><div class="mt"><strong>'+esc(m.n)+'</strong><span class="num">'+od(Number(m.o)||1)+'</span></div><div class="mp">Tahmin: '+esc(m.p||'—')+'</div><div class="seg" role="group" aria-label="Maç sonucu">'+
+  [['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-c="'+esc(c.id)+'" data-i="'+i+'" data-s="'+v+'" aria-pressed="'+(m.s===v)+'">'+(n===1&&v!=='I'?(v==='W'?'Tuttu':'Yattı'):l)+'</button>').join('')+'</div></div>').join('');
+ const p=payout(c),e=s==='bekliyor'?c.stake*totalOdds(c):p;
+ return '<article class="slip '+s+'"><div class="sh"><div><small>'+fdate(c.date)+' · '+(n>1?n+' maçlı kombine':'Tek maç')+'</small></div><span class="badge b-'+s+'">'+LBL[s]+'</span></div>'+
+  (c.note?'<div class="note">'+esc(c.note)+'</div>':'')+'<div class="ms">'+ms+'</div>'+
+  '<div class="sf"><div><span>Bahis</span><b class="num">'+tl(c.stake)+'</b></div><div><span>Oran</span><b class="num">'+od(s==='tuttu'?effOdds(c):totalOdds(c))+'</b></div><div><span>'+(s==='bekliyor'?'Olası kazanç':s==='yatti'?'Kayıp':'Ödeme')+'</span><b class="num '+(s==='tuttu'?'pos':s==='yatti'?'neg':'')+'">'+(s==='yatti'?'−'+tl(c.stake):tl(e))+'</b></div></div>'+
+  (s==='bekliyor'?'<div class="sa"><button type="button" data-ed="'+esc(c.id)+'">Düzenle</button><button type="button" data-del="'+esc(c.id)+'">Sil</button></div>':'<div class="lock">Sonuçlanan kupon düzenlenemez ve silinemez</div>')+'</article>';
+}
+let per='gun';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const monday=s=>{const d=pd(s);if(!d)return s;d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+function perLabel(k){const d=pd(k);if(!d)return esc(k);
+ if(per==='gun'){const y=new Date();y.setDate(y.getDate()-1);const b=d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'short'});return k===today()?'Bugün · '+b:k===ymd(y)?'Dün · '+b:b}
+ const e=new Date(d);e.setDate(e.getDate()+6);const mo=x=>x.toLocaleDateString('tr-TR',{month:'long'});
+ const r=d.getMonth()===e.getMonth()?d.getDate()+'–'+e.getDate()+' '+mo(e):d.getDate()+' '+mo(d)+' – '+e.getDate()+' '+mo(e);
+ return (k===monday(today())?'Bu hafta · ':'')+r}
+function renderSum(){const g=new Map();
+ for(const c of coupons){const k=per==='gun'?c.date:monday(c.date);if(!g.has(k))g.set(k,{n:0,t:0,y:0,st:0,set:0,pay:0,pend:0});const o=g.get(k),s=status(c);o.n++;o.st+=c.stake;o.pay+=payout(c);if(s==='bekliyor')o.pend+=c.stake;else o.set+=c.stake;if(s==='tuttu')o.t++;if(s==='yatti')o.y++}
+ const rows=[...g.entries()].sort((a,b)=>String(b[0]).localeCompare(String(a[0]))).slice(0,per==='gun'?14:10);
+ if(!rows.length){$('#sumL').innerHTML='<p style="color:var(--mute);margin:0">Kupon ekledikçe burada '+(per==='gun'?'gün gün':'hafta hafta')+' kâr/zarar özetin görünür.</p>';return}
+ const mx=Math.max(1,...rows.map(([,o])=>Math.abs(o.pay-o.set)));
+ $('#sumL').innerHTML=rows.map(([k,o])=>{const net=o.pay-o.set,cl=net>0?'pos':net<0?'neg':'zero';
+  return '<div class="sr"><div><b>'+perLabel(k)+'</b><br><span>'+o.n+' kupon'+(o.t||o.y?' · '+o.t+' tuttu, '+o.y+' yattı':'')+(o.pend?' · '+tl(o.pend)+' bekliyor':'')+'</span></div><div class="srv"><span class="num '+cl+'">'+(o.set?(net>0?'+':net<0?'−':'')+tl(Math.abs(net)):'—')+'</span><span>Bahis '+tl(o.st)+'</span></div><div class="bar"><i class="'+cl+'" style="width:'+(o.set?Math.max(3,Math.abs(net)/mx*100):0)+'%"></i></div></div>'}).join('')}
+$('#tog').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;per=b.dataset.p;for(const x of document.querySelectorAll('#tog button'))x.setAttribute('aria-pressed',x===b);renderSum()});
+function renderHist(){
+ const rows=[...moves.map(m=>({d:m.date,t:m.created||0,k:m.type==='yatir'?'Para yatırıldı':'Para çekildi',x:m.note||'',a:m.type==='yatir'?m.amount:-m.amount,id:m.id})),
+  ...coupons.flatMap(c=>{const s=status(c),n=(c.matches||[]).length,lbl=n+' maç · Oran '+od(totalOdds(c));const r=[{d:c.date,t:c.created||0,k:'Kupon oynandı',x:lbl,a:-c.stake}];const p=payout(c);if(p)r.push({d:c.date,t:(c.created||0)+1,k:s==='iade'?'Kupon iadesi':'Kupon tuttu',x:s==='tuttu'?n+' maç · Oran '+od(effOdds(c)):lbl,a:p});return r})]
+  .sort((a,b)=>(b.d||'').localeCompare(a.d||'')||b.t-a.t);
+ $('#hist').innerHTML=rows.length?'<table class="stack"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th class="r">Tutar</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+fdate(r.d)+'</td><td>'+r.k+'</td><td>'+esc(r.x)+'</td><td class="r num '+(r.a>=0?'pos':'neg')+'">'+(r.a>=0?'+':'−')+tl(Math.abs(r.a))+'</td><td>'+(r.id?'<button type="button" data-mv="'+esc(r.id)+'">Sil</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p style="color:var(--mute)">Henüz hareket yok.</p>';
+}
+
+/* ---- form ---- */
+function addRow(m={}){const d=document.createElement('div');d.className='mrow';d.innerHTML='<input class="rn" placeholder="Ev - Deplasman" aria-label="Maç" value="'+esc(m.n||'')+'"><input class="rp" placeholder="MS 1" aria-label="Tahmin" value="'+esc(m.p||'')+'"><input class="ro" inputmode="decimal" placeholder="1,85" aria-label="Oran" value="'+(m.o?od(m.o):'')+'"><button type="button" class="rx" aria-label="Maçı sil">×</button>';d.dataset.s=m.s||'B';$('#rows').append(d);calc()}
+function readForm(){const ms=[...document.querySelectorAll('#rows .mrow')].map(r=>({n:r.querySelector('.rn').value.trim(),p:r.querySelector('.rp').value.trim(),o:parse(r.querySelector('.ro').value),s:r.dataset.s||'B'})).filter(m=>m.n||m.p||!isNaN(m.o));return{date:$('#fD').value,stake:parse($('#fS').value),note:$('#fN').value.trim(),matches:ms}}
+function calc(){const f=readForm();const ok=f.matches.length&&f.matches.every(m=>m.o>=1);const o=ok?f.matches.reduce((a,m)=>a*m.o,1):NaN;$('#fO').textContent=ok?od(o):'—';$('#fW').textContent=ok&&f.stake>0?tl(o*f.stake):'—';
+ const old=editing?(coupons.find(c=>c.id===editing)?.stake||0):0;const b=balance()+old;$('#fWarn').textContent=f.stake>0&&f.stake>b?'Bakiye yetersiz ('+tl(b)+'). Kaydedersen bakiye eksiye düşer.':''}
+function resetForm(){editing=null;$('#f').reset();$('#fD').value=today();$('#rows').innerHTML='';addRow();$('#fT').textContent='Yeni kupon';$('#fGo').textContent='Kuponu kaydet';$('#fErr').textContent='';phMsg('');calc();watchFx();renderFx()}
+$('#addRow').onclick=()=>addRow();
+$('#rows').addEventListener('click',e=>{const x=e.target.closest('.rx');if(!x)return;x.parentElement.remove();if(!$('#rows').children.length)addRow();calc();renderFx()});
+$('#f').addEventListener('input',calc);
+function openForm(){$('#formPanel').hidden=false;$('#newBtn').setAttribute('aria-expanded','true');$('#newBtn').textContent='Formu kapat'}
+function closeForm(){$('#formPanel').hidden=true;$('#newBtn').setAttribute('aria-expanded','false');$('#newBtn').textContent='+ Yeni kupon'}
+$('#newBtn').onclick=()=>{if($('#formPanel').hidden){openForm();$('#fS').focus()}else{resetForm();closeForm()}};
+$('#fCancel').onclick=()=>{resetForm();closeForm()};
+
+/* ---- fotoğraftan kupon ---- */
+let smp=null;
+const phMsg=(t,cl)=>{const m=$('#phMsg');m.hidden=!t;m.textContent=t||'';m.className='phm'+(cl?' '+cl:'')};
+
+/* ---- günün maçları ---- */
+let fdb=null,fx,fxDate=null,fxUnsub=null;
+function watchFx(){const d=$('#fD').value||today();if(d===fxDate)return;fxDate=d;fx=undefined;renderFx();
+ fetch('fikstur/'+d+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(fxDate===d){fx=j;renderFx()}}).catch(()=>{if(fxDate===d){fx=null;renderFx()}})}
+function renderFx(){const L=$('#fxList');if($('#fxBox').hidden)return;
+ if(fx===undefined){L.innerHTML='<div class="fxe">Maçlar yükleniyor…</div>';return}
+ const lgs=fx&&Array.isArray(fx.leagues)?fx.leagues:[];
+ if(!lgs.length){L.innerHTML='<div class="fxe">'+fdate($('#fD').value)+' için maç listesi yok. Listeler her gece 23.59\'da ertesi gün için yüklenir. Maçı aşağıya elle de yazabilirsin.</div>';return}
+ const q=$('#fxQ').value.trim().toLocaleLowerCase('tr');
+ const used=new Set([...document.querySelectorAll('#rows .rn')].map(i=>i.value.trim()));
+ const html=lgs.map(g=>{const ms=(Array.isArray(g.matches)?g.matches:[]).filter(m=>!q||(String(g.name)+' '+m.h+' '+m.a).toLocaleLowerCase('tr').includes(q));
+  return ms.length?'<div class="lg">'+esc(g.name)+'</div>'+ms.map(m=>{const n=String(m.h)+' - '+String(m.a);return'<button type="button" class="fm'+(used.has(n)?' on':'')+'" data-n="'+esc(n)+'"><span class="num">'+esc(m.t||'')+'</span><span>'+esc(n)+'</span></button>'}).join(''):''}).join('');
+ L.innerHTML=html||'<div class="fxe">Aramana uyan maç yok.</div>'}
+$('#fxBtn').onclick=()=>{const b=$('#fxBox');b.hidden=!b.hidden;$('#fxBtn').setAttribute('aria-expanded',!b.hidden);$('#fxBtn').textContent=b.hidden?'Listeden maç seç':'Maç listesini kapat';renderFx()};
+$('#fxQ').addEventListener('input',renderFx);
+$('#fD').addEventListener('change',watchFx);
+$('#fxList').addEventListener('click',e=>{const b=e.target.closest('.fm');if(!b)return;const n=b.dataset.n;
+ const rs=[...document.querySelectorAll('#rows .mrow')];const ex=rs.find(r=>r.querySelector('.rn').value.trim()===n);if(ex){ex.querySelector('.rp').focus();return}
+ let r=rs.find(r=>!r.querySelector('.rn').value.trim());if(!r){addRow();r=$('#rows').lastElementChild}
+ r.querySelector('.rn').value=n;calc();renderFx();r.querySelector('.rp').focus()});
+$('#rows').addEventListener('input',()=>{if(!$('#fxBox').hidden)renderFx()});
+$('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();const er=$('#fErr');
+ if(!(f.stake>0))return er.textContent='Geçerli bir bahis tutarı gir.';
+ if(!f.matches.length)return er.textContent='En az bir maç ekle.';
+ if(f.matches.some(m=>!m.n))return er.textContent='Her maçın adını yaz.';
+ if(f.matches.some(m=>!(m.o>=1)))return er.textContent='Her maç için 1,00 veya üstü bir oran gir.';
+ const prev=editing&&coupons.find(c=>c.id===editing);
+ const c={id:prev?prev.id:rid('k-'),created:prev?prev.created:Date.now(),date:f.date||today(),stake:Math.round(f.stake*100)/100,note:f.note,matches:f.matches.map(m=>({n:m.n,p:m.p,o:Math.round(m.o*100)/100,s:m.s}))};
+ if(prev)coupons=coupons.map(x=>x.id===c.id?c:x);else coupons.push(c);
+ saveCoupon(c);resetForm();closeForm();render()});
+
+/* ---- liste etkileşimleri ---- */
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
+$('#q').addEventListener('input',render);
+$('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.s){const c=coupons.find(x=>x.id===t.dataset.c);if(!c)return;const m=c.matches[+t.dataset.i];const nc={...c,matches:c.matches.map((x,i)=>i===+t.dataset.i?{...x,s:m.s===t.dataset.s?'B':t.dataset.s}:x)};coupons=coupons.map(x=>x.id===c.id?nc:x);saveCoupon(nc);if(editing===c.id&&status(nc)!=='bekliyor')resetForm();render()}
+ else if(t.dataset.ed){const c=coupons.find(x=>x.id===t.dataset.ed);if(!c||status(c)!=='bekliyor')return;editing=c.id;$('#fD').value=c.date;$('#fS').value=nf.format(c.stake);$('#fN').value=c.note||'';$('#rows').innerHTML='';c.matches.forEach(addRow);$('#fT').textContent='Kuponu düzenle';$('#fGo').textContent='Değişiklikleri kaydet';openForm();calc();watchFx();$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(t.dataset.del){const c=coupons.find(x=>x.id===t.dataset.del);if(!c||status(c)!=='bekliyor')return;dialog('Kupon silinsin mi?','<p>'+fdate(c.date)+' tarihli, '+tl(c.stake)+' bahisli kupon silinecek. Bakiye buna göre yeniden hesaplanır.</p>','Sil',true,()=>{coupons=coupons.filter(x=>x.id!==c.id);if(editing===c.id)resetForm();delCoupon(c.id);render();return true})}});
+$('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-mv]');if(!t)return;const m=moves.find(x=>x.id===t.dataset.mv);if(!m)return;dialog('Hareket silinsin mi?','<p>'+(m.type==='yatir'?'Yatırma':'Çekme')+': '+tl(m.amount)+'</p>','Sil',true,()=>{moves=moves.filter(x=>x.id!==m.id);saveMeta();render();return true})});
+
+/* ---- diyalog ---- */
+let dOk=null;
+function dialog(t,body,ok,red,fn){$('#dT').textContent=t;$('#dB').innerHTML=body;$('#dErr').textContent='';$('#dOk').textContent=ok;$('#dOk').classList.toggle('red',!!red);dOk=fn;$('#dlg').classList.add('on');const i=$('#dB input');(i||$('#dOk')).focus()}
+const closeD=()=>{$('#dlg').classList.remove('on');dOk=null};
+$('#dNo').onclick=closeD;$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeD()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))closeD();if(e.key==='Enter'&&e.target.closest('#dB'))$('#dOk').click()});
+$('#dOk').onclick=()=>{if(dOk&&dOk()!==false)closeD()};
+function wallet(type){dialog(type==='yatir'?'Cüzdana para yatır':'Cüzdandan para çek','<label for="wA">Tutar (₺)</label><input id="wA" inputmode="decimal" placeholder="500"><div style="height:10px"></div><label for="wD">Tarih</label><input type="date" id="wD" value="'+today()+'" max="'+today()+'"><div style="height:10px"></div><label for="wN">Not (isteğe bağlı)</label><input id="wN" placeholder="'+(type==='yatir'?'Başlangıç bakiyesi':'Hesaba aktarım')+'">','Kaydet',false,()=>{const a=parse($('#wA').value);if(!(a>0)){$('#dErr').textContent='Geçerli bir tutar gir.';return false}const wd=$('#wD').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(wd)){$('#dErr').textContent='Geçerli bir tarih seç.';return false}moves.push({id:rid('m-'),type,amount:Math.round(a*100)/100,note:$('#wN').value.trim(),date:wd,created:Date.now()});saveMeta();render();return true})}
+$('#bDep').onclick=()=>wallet('yatir');$('#bWd').onclick=()=>wallet('cek');
+
+/* ---- kullanıcı adı ve sıralama ---- */
+let myUid=null,lbRows=[],lbReady=false,lbAsked=false,lastLb='',lbP='gun',lbM='net';
+const myName=()=>{const r=lbRows.find(x=>x.id===myUid);return r&&typeof r.name==='string'?r.name:authName};
+function watchLb(){try{fdb.collection('lb').onSnapshot(s=>{lbRows=s.docs.map(d=>({id:d.id,...(d.data()||{})}));if(!s.metadata.fromCache)lbReady=true;renderHello();renderLb();pushLb()},()=>{lbReady=true;renderLb()})}catch(e){}}
+function renderHello(){const el=$('#hello');const n=myName();if(mode!=='db'||!n){el.innerHTML='';return}
+ el.innerHTML='Merhaba, <b>'+esc(n)+'</b><button type="button" class="lnk" id="logout">Çıkış yap</button>'}
+$('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload())});
+function lbDays(){const d={},lim=new Date();lim.setDate(lim.getDate()-400);const ls=ymd(lim);
+ for(const c of coupons){if(!c.date||c.date<ls)continue;const s=status(c);const o=d[c.date]||(d[c.date]={n:0,t:0,y:0,st:0,set:0,pay:0,os:0});o.n++;o.st+=c.stake;if(s!=='bekliyor'){o.set+=c.stake;o.pay+=payout(c)}if(s==='tuttu'){o.t++;o.os+=effOdds(c)}if(s==='yatti')o.y++}
+ for(const k in d)for(const f in d[k])d[k][f]=Math.round(d[k][f]*100)/100;return d}
+function pushLb(newName){if(mode!=='db'||!myUid||!lbReady)return;const name=newName||myName();if(!name)return;const days=lbDays();const key=JSON.stringify([name,days]);if(key===lastLb)return;lastLb=key;
+ const doc={name,updated:Date.now(),days};const i=lbRows.findIndex(r=>r.id===myUid);if(i>=0)lbRows[i]={id:myUid,...doc};else lbRows.push({id:myUid,...doc});renderHello();renderLb();
+ q1('lb',()=>fdb.doc('lb/'+myUid).set(doc))}
+function inPer(k){const t=today();if(lbP==='gun')return k===t;if(lbP==='hafta')return k>=monday(t)&&k<=t;if(lbP==='ay')return k.slice(0,7)===t.slice(0,7);return true}
+function renderLb(){const T=$('#lbT');if(mode!=='db'){T.innerHTML='<p class="fine">Sıralama giriş yapınca görünür.</p>';return}if(!lbReady){T.innerHTML='<p class="fine">Yükleniyor…</p>';return}
+ const rows=[];for(const r of lbRows){if(typeof r.name!=='string'||!r.days||typeof r.days!=='object')continue;const a={n:0,t:0,y:0,set:0,pay:0,os:0};
+  for(const k of Object.keys(r.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!inPer(k))continue;const o=r.days[k]||{};for(const f in a)a[f]+=Number(o[f])||0}
+  if(!a.n)continue;const v={net:a.pay-a.set,avg:a.t?a.os/a.t:null,hit:(a.t+a.y)?a.t/(a.t+a.y):null,won:a.t};rows.push({id:r.id,name:r.name,a,v})}
+ if(!rows.length){T.innerHTML='<p class="fine">Bu dönemde henüz kimse kupon oynamamış.</p>';return}
+ rows.sort((x,y)=>(y.v[lbM]??-Infinity)-(x.v[lbM]??-Infinity));
+ const fmt=r=>{const v=r.v[lbM];if(v==null)return'—';if(lbM==='net')return'<span class="'+(v>0?'pos':v<0?'neg':'')+'">'+(v>0?'+':v<0?'−':'')+tl(Math.abs(v))+'</span>';if(lbM==='avg')return od(v);if(lbM==='hit')return Math.round(v*100)+'%';return String(v)};
+ const hd={net:'Net kâr',avg:'Ort. oran',hit:'Tutma',won:'Tutan'}[lbM];
+ T.innerHTML='<table class="stack"><thead><tr><th>#</th><th>Kullanıcı</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">'+hd+'</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i<3&&r.v[lbM]!=null?'top'+(i+1):'')+(r.id===myUid?' me':'')+'"><td class="rk">'+(i+1)+'</td><td><b>'+esc(r.name)+'</b>'+(r.id===myUid?' (sen)':'')+'</td><td>'+r.a.n+'</td><td>'+r.a.t+' / '+r.a.y+'</td><td class="v">'+fmt(r)+'</td></tr>').join('')+'</tbody></table>'}
+$('#lbP').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;lbP=b.dataset.p;for(const x of document.querySelectorAll('#lbP button'))x.setAttribute('aria-pressed',x===b);renderLb()});
+$('#lbM').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;lbM=b.dataset.m;for(const x of document.querySelectorAll('#lbM button'))x.setAttribute('aria-pressed',x===b);renderLb()});
+
+/* ---- kayıt ---- */
+const sync=t=>$('#sync').textContent=t;
+const chains={};
+function q1(key,job){const p=(chains[key]||Promise.resolve()).then(job).then(()=>{if(mode==='db')sync('Kaydedildi · tüm cihazlarında görünür')},e=>{sync(e&&e.code==='quota_exceeded'?'Depolama dolu, kaydedilemedi.':'Kaydedilemedi, lütfen tekrar dene.')});chains[key]=p;return p}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({coupons,moves}))}catch(e){}}
+function saveCoupon(c){if(mode==='db'){sync('Kaydediliyor…');q1(c.id,()=>col.doc(c.id).set(c))}else saveLocal()}
+function delCoupon(id){if(mode==='db'){sync('Kaydediliyor…');q1(id,()=>col.doc(id).delete())}else saveLocal()}
+function saveMeta(){if(mode==='db'){sync('Kaydediliyor…');q1('meta',()=>col.doc('meta').set({moves}))}else saveLocal()}
+function useLocal(msg){mode='local';try{const d=JSON.parse(localStorage.getItem(LS)||'{}');coupons=d.coupons||[];moves=d.moves||[]}catch(e){}sync(msg);render()}
+
+resetForm();render();
+/* ---- giriş / üyelik ---- */
+let aMode='in';
+const aSet=t=>{aMode=t;for(const x of document.querySelectorAll('#aTab button'))x.setAttribute('aria-pressed',x.dataset.t===t);$('#aP2w').hidden=t!=='up';$('#aGo').textContent=t==='up'?'Üye ol':'Giriş yap';$('#aP').autocomplete=t==='up'?'new-password':'current-password';$('#aErr').textContent=''};
+$('#aTab').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)aSet(b.dataset.t)});
+const AERR={'auth/invalid-credential':'Kullanıcı adı veya şifre hatalı.','auth/wrong-password':'Kullanıcı adı veya şifre hatalı.','auth/user-not-found':'Kullanıcı adı veya şifre hatalı.','auth/invalid-email':'Kullanıcı adı geçersiz.','auth/email-already-in-use':'Bu kullanıcı adı alınmış, başka bir ad dene.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/too-many-requests':'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.','auth/network-request-failed':'İnternet bağlantısı yok gibi görünüyor.','auth/operation-not-allowed':'Firebase’de E-posta/Şifre girişi açılmamış (kurulum adımına bak).'};
+$('#authF').addEventListener('submit',async e=>{e.preventDefault();const er=$('#aErr');er.textContent='';
+ const name=$('#aU').value.trim(),pw=$('#aP').value;
+ if(!/^[A-Za-z0-9_.]{3,20}$/.test(name)){er.textContent='Kullanıcı adı 3–20 karakter olmalı: harf (ç, ş, ğ gibi Türkçe karakterler olmadan), rakam, _ veya .';return}
+ if(pw.length<6){er.textContent='Şifre en az 6 karakter olmalı.';return}
+ if(aMode==='up'&&pw!==$('#aP2').value){er.textContent='Şifreler aynı değil.';return}
+ const email=name.toLowerCase()+EMAIL_DOMAIN;$('#aGo').disabled=true;
+ try{if(aMode==='up'){const cr=await createUserWithEmailAndPassword(fbAuth,email,pw);await updateProfile(cr.user,{displayName:name});authName=name;start(cr.user)}else await signInWithEmailAndPassword(fbAuth,email,pw)}
+ catch(err){er.textContent=AERR[err&&err.code]||'Bir sorun oldu, tekrar dene.'}finally{$('#aGo').disabled=false}});
+let started=false;
+function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot').hidden=true;
+ authName=authName||u.displayName||String(u.email||'').split('@')[0];
+ const uid=u.uid;const tm=setTimeout(()=>{if(!snapOk)sync('Kayıtlara henüz ulaşılamadı, bekleniyor…')},10000);let snapOk=false;
+ col=W.collection('users/'+uid+'/items');mode='db';fdb=W;watchFx();myUid=uid;watchLb();renderHello();
+ col.onSnapshot(snap=>{
+  const cs=[];let mv=null;
+  for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta')mv=Array.isArray(v.moves)?v.moves:[];else if(d.id.startsWith('k-')&&Array.isArray(v.matches))cs.push({...v,matches:v.matches.map(m=>({...m})),stake:Number(v.stake)||0})}
+  coupons=cs;moves=(mv||[]).map(m=>({...m,amount:Number(m.amount)||0}));
+  if(!snap.metadata.fromCache){snapOk=true;clearTimeout(tm);if(!snap.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}
+  render();calc();
+ },()=>{clearTimeout(tm);sync('Kayıtlarla bağlantı koptu; sayfayı yenileyince tekrar bağlanır.')});
+}
+onAuthStateChanged(fbAuth,u=>{if(u)start(u);else{$('#boot').hidden=true;$('#auth').hidden=false;$('#aU').focus()}});
+}
+</script>
+</body>
+</html>

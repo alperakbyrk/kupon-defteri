@@ -1,0 +1,56 @@
+{
+ "date": "2026-12-08",
+ "updated": "2026-12-08T00:05:00+03:00",
+ "leagues": [
+  {
+   "name": "Şampiyonlar Ligi",
+   "matches": [
+    {
+     "t": "20:45",
+     "h": "Viking",
+     "a": "Feyenoord"
+    },
+    {
+     "t": "20:45",
+     "h": "Villarreal",
+     "a": "Sabah"
+    },
+    {
+     "t": "23:00",
+     "h": "AEK Atina",
+     "a": "Galatasaray"
+    },
+    {
+     "t": "23:00",
+     "h": "Roma",
+     "a": "Sporting"
+    },
+    {
+     "t": "23:00",
+     "h": "Aston Villa",
+     "a": "PSG"
+    },
+    {
+     "t": "23:00",
+     "h": "Barcelona",
+     "a": "Manchester City"
+    },
+    {
+     "t": "23:00",
+     "h": "Bayern Münih",
+     "a": "Slavia Prag"
+    },
+    {
+     "t": "23:00",
+     "h": "Manchester United",
+     "a": "RB Leipzig"
+    },
+    {
+     "t": "23:00",
+     "h": "Napoli",
+     "a": "Club Brugge"
+    }
+   ]
+  }
+ ]
+}
