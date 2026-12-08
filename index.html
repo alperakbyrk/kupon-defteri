@@ -435,6 +435,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
  <details class="panel" id="histBox">
   <summary>Cüzdan hareketleri</summary>
   <div id="hist"></div>
+  <div id="rstW"></div>
  </details>
 </section>
 
@@ -526,7 +527,7 @@ function render(){
  const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
  const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
  $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
- renderHist();renderSum();renderWPend();pushLb();pushAdm();
+ renderHist();renderSum();renderWPend();renderRst();pushLb();pushAdm();
  const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
 }
 const PER=5;
@@ -665,6 +666,21 @@ $('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  else if(t.dataset.prf){proofFor=t.dataset.prf;$('#prfIn').click()}
  else if(t.dataset.ed){const c=coupons.find(x=>x.id===t.dataset.ed);if(!c||eState(c)!=='acik')return;editing=c.id;$('#fD').value=c.date;$('#fS').value=nf.format(c.stake);$('#fN').value=c.note||'';$('#rows').innerHTML='';c.matches.forEach(m=>addRow({...m,s:'B'}));$('#fT').textContent='Kuponu düzenle';$('#fGo').textContent='Değişiklikleri kaydet';openForm();calc();watchFx();$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.del){const c=coupons.find(x=>x.id===t.dataset.del);if(!c||eState(c)!=='acik')return;dialog('Kupon silinsin mi?','<p>'+fdate(c.date)+' tarihli, '+tl(c.stake)+' bahisli kupon silinecek. Bakiye buna göre yeniden hesaplanır.</p>','Sil',true,()=>{coupons=coupons.filter(x=>x.id!==c.id);if(editing===c.id)resetForm();delCoupon(c.id);render();return true})}});
+/* ---- yönetici: kendi hesabını sıfırla ---- */
+function renderRst(){const el=$('#rstW');el.innerHTML=isAdmin()?'<p class="fine" style="margin-top:16px">Yönetici aracı: kendi kuponlarını ve cüzdan kayıtlarını sıfırla (seçtiğin kayıtlar kalır).</p><button type="button" id="rstBtn" style="color:var(--lose);border-color:var(--lose)">Hesabımı sıfırla</button>':''}
+$('#rstW').addEventListener('click',e=>{if(!e.target.closest('#rstBtn')||!isAdmin())return;
+ const WL={bekliyor:'onay bekliyor',onay:'onaylandı',red:'reddedildi'};
+ const items=[...moves.map((m,i)=>({key:'m'+i,lbl:(m.type==='yatir'?'Yatırma':'Çekme')+' '+tl(m.amount)+' · '+fdate(m.date)+' · eski kayıt'+(m.note?' · '+esc(m.note):'')})),...wreqs.map(r=>({key:'w'+r.id,lbl:(r.type==='yatir'?'Yatırma':'Çekme')+' '+tl(wAmt(r))+' · '+fdate(String(r.date||''))+' · '+WL[r.state]+(r.note?' · '+esc(r.note):'')}))];
+ dialog('Hesabımı sıfırla','<p>Tüm kuponların (<b>'+coupons.length+'</b> adet, sonuçlananlar dahil) silinecek. Cüzdan kayıtlarından <b>saklamak istediklerini işaretle</b>, işaretlemediklerin silinecek. Bu işlem geri alınamaz.</p>'+(items.length?'<div style="display:grid;gap:8px;max-height:40vh;overflow:auto">'+items.map(x=>'<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" data-keep="'+esc(x.key)+'" style="width:22px;min-height:22px">'+x.lbl+'</label>').join('')+'</div>':'<p class="fine">Cüzdan kaydı yok.</p>'),'Sıfırla',true,()=>{
+  const keep=new Set([...document.querySelectorAll('#dB [data-keep]:checked')].map(x=>x.dataset.keep));
+  const keepMoves=moves.filter((m,i)=>keep.has('m'+i)),delW=wreqs.filter(r=>!keep.has('w'+r.id)),delC=coupons.slice(),delOld=oldCoupons.slice();
+  sync('Hesap sıfırlanıyor…');
+  (async()=>{try{for(const c of delC)await deleteDoc(fsDoc(fbDb,'coupons',c.id));
+    for(const r of delW)await deleteDoc(fsDoc(fbDb,'wreq',r.id));
+    for(const o of delOld)await deleteDoc(fsDoc(fbDb,'users',myUid,'items',o.id));
+    moves=keepMoves;metaMigrated=true;await setDoc(fsDoc(fbDb,'users',myUid,'items','meta'),{moves:keepMoves,migrated:true});
+    sync('Hesabın sıfırlandı: '+delC.length+' kupon ve '+(delW.length)+' talep silindi.')}catch(err){sync('Sıfırlama yarıda kaldı ('+(err&&err.code||'hata')+'). Tekrar dene.')}})();
+  return true})});
 $('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-wcan]');if(!t)return;const r=wreqs.find(x=>x.id===t.dataset.wcan);if(!r||r.state!=='bekliyor')return;dialog('Talep iptal edilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+' talebin ('+tl(wAmt(r))+') iptal edilecek.</p>','İptal et',true,()=>{wreqs=wreqs.filter(x=>x.id!==r.id);render();deleteDoc(fsDoc(fbDb,'wreq',r.id)).catch(()=>sync('Talep iptal edilemedi.'));return true})});
 
 /* ---- kanıt fotoğrafları ---- */
