@@ -386,7 +386,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .ub.on2{background:var(--pitch);color:#fff;border-color:var(--pitch)}
 .rtag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid currentColor;margin-left:4px}
 .rtag.ok{color:var(--win)}.rtag.no{color:var(--mute)}.rtag.md{color:#7a4cc2}
-.on{color:var(--win);font-weight:700}.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--win);margin-right:6px;vertical-align:middle}
+.onl{color:var(--win);font-weight:700}.onl::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--win);margin-right:6px;vertical-align:middle}
 </style>
 <div class="adm" id="adm" role="dialog" aria-modal="true" aria-labelledby="admTi" hidden>
  <div class="admh"><h2 id="admTi">Moderatör paneli</h2><button type="button" id="admX">Kapat</button></div>
@@ -427,7 +427,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 </section>
 
 <style>
-.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:10}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:40}
 .dlg.on{display:grid}
 .dlg .panel{width:min(420px,100%)}
 .dlg p{margin:0 0 14px}
@@ -694,7 +694,7 @@ let beatOn=false;
 function beat(){if(!myUid||!lbRows.some(r=>r.id===myUid))return;const now=Date.now(),j=myJoined();const v={lastSeen:now};if(j)v.joined=j;fdb.doc('lb/'+myUid).merge(v).catch(()=>{})}
 setInterval(()=>{if(beatOn&&document.visibilityState==='visible')beat()},4*60*1000);
 document.addEventListener('visibilitychange',()=>{if(beatOn&&document.visibilityState==='visible')beat()});
-function ago(t){if(!t)return'—';const d=Date.now()-t,m=Math.floor(d/60000);if(m<6)return'<span class="on">Şu an aktif</span>';if(m<60)return m+' dk önce';const dt=new Date(t),hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');if(ymd(dt)===today())return'Bugün '+hm;const y=new Date();y.setDate(y.getDate()-1);if(ymd(dt)===ymd(y))return'Dün '+hm;const g=Math.floor(d/864e5);return g<30?g+' gün önce':dt.toLocaleDateString('tr-TR')}
+function ago(t){if(!t)return'—';const d=Date.now()-t,m=Math.floor(d/60000);if(m<6)return'<span class="onl">Şu an aktif</span>';if(m<60)return m+' dk önce';const dt=new Date(t),hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');if(ymd(dt)===today())return'Bugün '+hm;const y=new Date();y.setDate(y.getDate()-1);if(ymd(dt)===ymd(y))return'Dün '+hm;const g=Math.floor(d/864e5);return g<30?g+' gün önce':dt.toLocaleDateString('tr-TR')}
 function openAdm(){if(!isMod())return;subAdm();$('#adm').hidden=false;document.body.style.overflow='hidden';renderAdm();$('#admX').focus()}
 function closeAdm(){$('#adm').hidden=true;document.body.style.overflow=''}
 let mTab='q',modSel={},proofView={};
@@ -711,7 +711,7 @@ function renderQueue(){const Q=$('#mQ'),list=modQueue();
   ms.map((m,i)=>'<div class="mqm s-'+sel[i]+'"><div class="mt"><strong>'+esc(m.n)+'</strong><span class="num">'+od(Number(m.o)||1)+'</span></div><small>'+esc(m.p||'—')+(m.lg?' · '+esc(m.lg):'')+'</small><div class="seg">'+[['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-ms="'+esc(c.id)+'" data-i="'+i+'" data-v="'+v+'" aria-pressed="'+(sel[i]===v)+'">'+l+'</button>').join('')+'</div></div>').join('')+
   '<div class="mqf"><div><span>Bahis</span><b>'+tl(Number(c.stake)||0)+'</b></div><div><span>Oran</span><b>'+od(totalOdds(c))+'</b></div><div><span>Sonuç</span><b>'+(res?LBL[res]:'—')+'</b></div></div>'+
   (proofView[c.id]?'<div class="mqp">'+(proofView[c.id]==='yukleniyor'?'<p class="fine">Fotoğraflar yükleniyor…</p>':proofView[c.id].length?proofView[c.id].map(u=>'<img alt="Kanıt fotoğrafı" src="'+esc(u)+'">').join(''):'<p class="fine">Fotoğraf yok.</p>')+'</div>':'')+
-  '<div class="mqa"><button type="button" class="go" data-settle="'+esc(c.id)+'"'+(res?'':' disabled')+'>Sonuçlandır</button><button type="button" data-ask="'+esc(c.id)+'">'+(c.proofReq?'Kanıt notunu değiştir':'Kanıt iste')+'</button>'+(c.proofCount?'<button type="button" data-see="'+esc(c.id)+'">'+(proofView[c.id]?'Fotoğrafları gizle':'Fotoğrafları gör ('+c.proofCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>'}
+  (res?'':'<div class="mqn">Sonuçlandırmak için her maçın sonucunu seç.</div>')+'<div class="mqa"><button type="button" class="go" data-settle="'+esc(c.id)+'"'+(res?'':' disabled')+'>Sonuçlandır</button><button type="button" data-ask="'+esc(c.id)+'">'+(c.proofReq?'Kanıt notunu değiştir':'Kanıt iste')+'</button>'+(c.proofCount?'<button type="button" data-see="'+esc(c.id)+'">'+(proofView[c.id]?'Fotoğrafları gizle':'Fotoğrafları gör ('+c.proofCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>'}
 $('#mQ').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ms){const s=modSel[b.dataset.ms];if(!s)return;const i=+b.dataset.i;s[i]=s[i]===b.dataset.v?'B':b.dataset.v;renderQueue();return}
  if(b.dataset.settle){const c=modRows.find(x=>x.id===b.dataset.settle);if(!c)return;const ms=(c.matches||[]).map((m,i)=>({...m,s:modSel[c.id][i]}));const res=resOf(ms);if(!res)return;const tmp={...c,matches:ms};
