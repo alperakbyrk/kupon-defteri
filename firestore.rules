@@ -2,61 +2,110 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Herkesin kuponları ve cüzdanı: sadece kendisi okur ve yazar.
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'alperakbyrk@kupondefteri.app'; }
+    function roleDoc() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function hasRole() { return exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function isMod() { return isAdmin() || (signedIn() && hasRole() && roleDoc().data.get('mod', false) == true); }
+    function isApproved() { return isMod() || (signedIn() && hasRole() && roleDoc().data.get('approved', false) == true); }
+    function ownName(n) { return n is string && request.auth.token.email == n.lower() + '@kupondefteri.app'; }
+    // Türkiye saatiyle 03:00 = UTC 00:00 → bugünün UTC gece yarısı
+    function dayStart() { return request.time.toMillis() - request.time.toMillis() % 86400000; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Cüzdan (yatırma/çekme): sadece sahibi
     match /users/{uid}/items/{item} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
-    // Sıralama: giriş yapan herkes okur; herkes sadece kendi satırını yazar.
-    // Satırdaki ad, giriş yapılan kullanıcı adıyla aynı olmak zorunda (başkası adına yazılamaz).
+    // Üye listesi / son görülme: giriş yapan herkes okur, herkes kendi satırını yazar
     match /lb/{uid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.name is string
-        && request.auth.token.email == request.resource.data.name.lower() + '@kupondefteri.app'
-        && request.resource.data.days is map;
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid && ownName(request.resource.data.name);
       allow delete: if false;
     }
 
-    // Sonuçlanan kuponlar: giriş yapan herkes görür; herkes sadece kendi kuponunu ekler.
-    // Eklendikten sonra değiştirilemez ve silinemez.
-    match /feed/{fid} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && fid.matches(request.auth.uid + '_.*')
-        && request.resource.data.name is string
-        && request.auth.token.email == request.resource.data.name.lower() + '@kupondefteri.app'
-        && request.resource.data.status in ['tuttu', 'yatti', 'iade'];
-      allow update, delete: if false;
+    // Roller: onay ve moderatörlük. Moderatör onay verir/kaldırır; moderatörlüğü sadece yönetici verir.
+    match /roles/{uid} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (isMod() && request.resource.data.get('mod', false) == false);
+      allow update: if isAdmin() || (isMod() && request.resource.data.get('mod', false) == resource.data.get('mod', false) && resource.data.get('mod', false) == false);
+      allow delete: if isAdmin();
     }
 
-    // Bekleyen kuponlar: herkes görür; herkes sadece kendi kuponunu ekler, günceller, siler.
-    match /open/{fid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+    // Kuponlar
+    match /coupons/{cid} {
+      // Sonuçlananları herkes görür; açık/iletilenleri sadece sahibi ve moderatörler
+      allow read: if signedIn() && (resource.data.state == 'sonuc' || resource.data.uid == request.auth.uid || isMod());
+
+      // Sadece onaylı kullanıcılar, kendi adına, "açık" kupon oluşturur
+      allow create: if isApproved()
         && request.resource.data.uid == request.auth.uid
-        && fid.matches(request.auth.uid + '_.*')
-        && request.resource.data.name is string
-        && request.auth.token.email == request.resource.data.name.lower() + '@kupondefteri.app';
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+        && ownName(request.resource.data.name)
+        && request.resource.data.state == 'acik'
+        && request.resource.data.created == request.time
+        && !('status' in request.resource.data)
+        && !('payout' in request.resource.data);
+
+      allow update: if signedIn() && (
+        // Sahibi: sonuçlanmamış kuponda
+        (resource.data.uid == request.auth.uid && resource.data.state != 'sonuc' && (
+          // 03:00'ten önce oluşturulmuş ve henüz iletilmemişse düzenleyebilir / iletebilir
+          (resource.data.state == 'acik' && resource.data.created.toMillis() >= dayStart()
+            && request.resource.data.state in ['acik', 'iletildi']
+            && changed().hasOnly(['date', 'stake', 'note', 'matches', 'odds', 'state', 'forwardedAt']))
+          // her zaman moderatöre iletebilir
+          || (request.resource.data.state == 'iletildi' && changed().hasOnly(['state', 'forwardedAt']))
+          // moderatör kanıt istediyse fotoğraf sayısını bildirebilir
+          || (resource.data.get('proofReq', false) == true && changed().hasOnly(['proofCount', 'proofAt']))
+        ))
+        // Moderatör: sonucu belirler, kanıt ister
+        || (isMod() && changed().hasOnly(['matches', 'state', 'status', 'payout', 'odds', 'settledAt', 'resolvedBy', 'proofReq', 'proofNote']))
+      );
+
+      // Sahibi sadece 03:00'ten önce ve iletmeden silebilir; yönetici her zaman
+      allow delete: if signedIn() && (
+        (resource.data.uid == request.auth.uid && resource.data.state == 'acik' && resource.data.created.toMillis() >= dayStart())
+        || isAdmin()
+      );
     }
 
-    // Tepkiler: herkes görür; herkes sadece kendi tepkisini ekler/değiştirir/siler.
+    // Kanıt fotoğrafları: sahibi ve moderatörler görür; sadece kupon sahibi yükler (en fazla 2)
+    match /proofs/{cid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isMod());
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/coupons/$(cid)).data.uid == request.auth.uid
+        && request.resource.data.imgs is list
+        && request.resource.data.imgs.size() <= 2;
+      allow delete: if false;
+    }
+
+    // Tepkiler: herkes görür; herkes sadece kendi tepkisini ekler/değiştirir/siler
     match /rx/{rid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if signedIn();
+      allow create, update: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && rid.matches('.*__' + request.auth.uid)
         && request.resource.data.e in ['🔥', '😂', '👏', '😬', '💸'];
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Cüzdan toplamları (yatırılan / çekilen / bakiye): herkes kendi satırını yazar, sadece yönetici okur.
+    // Cüzdan toplamları: herkes kendi satırını yazar, sadece yönetici okur
     match /adm/{uid} {
-      allow read: if request.auth != null && request.auth.token.email == 'alperakbyrk@kupondefteri.app';
-      allow write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isAdmin();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Eski sürümden kalan koleksiyonlar (artık kullanılmıyor)
+    match /feed/{fid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /open/{fid} {
+      allow read: if signedIn();
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
     }
   }
 }
