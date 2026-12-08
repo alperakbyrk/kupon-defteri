@@ -91,6 +91,37 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // Para yatırma / çekme talepleri: sahibi ve moderatörler görür.
+    // Onaylı kullanıcı kendi adına "bekliyor" talep açar; moderatör onaylar ya da reddeder; sahibi bekleyen talebi iptal edebilir.
+    match /wreq/{wid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isMod());
+      allow create: if isApproved()
+        && request.resource.data.uid == request.auth.uid
+        && ownName(request.resource.data.name)
+        && request.resource.data.state == 'bekliyor'
+        && request.resource.data.type in ['yatir', 'cek']
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.created == request.time
+        && !('decidedBy' in request.resource.data);
+      allow update: if isMod()
+        && resource.data.state == 'bekliyor'
+        && request.resource.data.state in ['onay', 'red']
+        && changed().hasOnly(['state', 'decidedBy', 'decidedAt', 'reason']);
+      allow delete: if signedIn() && ((resource.data.uid == request.auth.uid && resource.data.state == 'bekliyor') || isAdmin());
+    }
+
+    // Talep fotoğrafları: sahibi ve moderatörler görür; sadece talep sahibi yükler (en fazla 2)
+    match /wreqimg/{wid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isMod());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/wreq/$(wid)).data.uid == request.auth.uid
+        && request.resource.data.imgs is list
+        && request.resource.data.imgs.size() <= 2;
+      allow update, delete: if false;
+    }
+
     // Cüzdan toplamları: herkes kendi satırını yazar, sadece yönetici okur
     match /adm/{uid} {
       allow read: if isAdmin();

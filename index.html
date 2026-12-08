@@ -63,6 +63,7 @@ input,select,textarea{min-height:44px;font-size:16px;border:1px solid var(--line
 
 <style>
 body:not(.ok) .apv{display:none!important}
+.wpend{font-size:14px;color:#cfe6d8;margin-top:10px;min-height:0}.wpend b{color:#fff}
 .pendn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:12px 14px;margin:6px 0 4px;max-width:46ch;color:#fff}
 .top{background:var(--pitch);color:#fff;padding:clamp(22px,3.5vw,44px) max(5vw,16px) clamp(20px,3vw,36px);position:relative;overflow:hidden}
 .top::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border:2px solid rgba(255,255,255,.09);border-radius:50%;pointer-events:none}
@@ -91,7 +92,7 @@ body:not(.ok) .apv{display:none!important}
    <div class="pendn" id="pendN" hidden>Hesabın moderatör onayı bekliyor. Onaylanınca kupon ekleyebileceksin; şimdilik sıralamayı ve sonuçlanan kuponları görebilirsin.</div>
    <div class="apv"><div class="bal-l">Cüzdan bakiyesi</div>
    <div class="bal num" id="bal">0,00 ₺</div>
-   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div></div>
+   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div><div class="wpend" id="wPend"></div></div>
   </div>
   <div>
    <div class="stats apv" id="stats"></div>
@@ -383,6 +384,15 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .mqa .go{background:var(--pitch);color:#fff;border:0}.mqa .go:disabled{opacity:.45}
 .mqp{padding:0 14px 12px;display:grid;gap:8px}.mqp img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .mqn{padding:0 14px 10px;font-size:14px;color:var(--wait)}
+.wq{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.wqc{background:var(--card);border:2px solid var(--wait);border-radius:14px;overflow:hidden}
+.wqc.yatir .wqa{color:var(--win)}.wqc.cek .wqa{color:var(--lose)}
+.wqh{display:flex;justify-content:space-between;gap:8px;padding:12px 14px 4px}.wqh b{font-size:17px}.wqh small{display:block;color:var(--mute);font-size:13px}
+.wqa{font:700 30px/1.1 "Barlow Condensed",sans-serif;padding:0 14px 6px;white-space:nowrap}
+.wqi{padding:0 14px 10px;font-size:14px;color:var(--mute)}.wqi b{color:var(--ink)}
+.wqd{border-radius:14px;padding:10px 14px;background:var(--card);border:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.wqd .ok2{color:var(--win);font-weight:700}.wqd .no2{color:var(--lose);font-weight:700}
+.mh2{font:700 20px/1.2 "Barlow Condensed",sans-serif;margin:20px 0 8px}
 .ub{min-height:34px;padding:0 10px;font-size:13px;border-radius:8px}
 .ub.on2{background:var(--pitch);color:#fff;border-color:var(--pitch)}
 .rtag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid currentColor;margin-left:4px}
@@ -392,8 +402,9 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 <div class="adm" id="adm" role="dialog" aria-modal="true" aria-labelledby="admTi" hidden>
  <div class="admh"><h2 id="admTi">Moderatör paneli</h2><button type="button" id="admX">Kapat</button></div>
  <div class="admb wrap">
-  <div class="tog mtab" id="mTab"><button type="button" data-t="q" aria-pressed="true">İletilen kuponlar <span id="mQn"></span></button><button type="button" data-t="u" aria-pressed="false">Kullanıcılar</button></div>
+  <div class="tog mtab" id="mTab"><button type="button" data-t="q" aria-pressed="true">İletilen kuponlar <span id="mQn"></span></button><button type="button" data-t="w" aria-pressed="false">Para talepleri <span id="mWn"></span></button><button type="button" data-t="u" aria-pressed="false">Kullanıcılar</button></div>
   <div id="mQ"></div>
+  <div id="mW" hidden></div>
   <div id="mU" hidden>
    <div class="akr" id="admK"></div>
    <div class="panel">
@@ -486,7 +497,12 @@ const totalOdds=c=>(c.matches||[]).reduce((a,m)=>a*(Number(m.o)||1),1);
 const effOdds=c=>(c.matches||[]).reduce((a,m)=>a*(m.s==='I'?1:(Number(m.o)||1)),1);
 const payout=c=>{const s=status(c);return s==='tuttu'?c.stake*effOdds(c):s==='iade'?c.stake:0};
 const LBL={tuttu:'Tuttu',yatti:'Yattı',bekliyor:'Bekliyor',iade:'İade'};
-function balance(){let b=0;for(const m of moves)b+=m.type==='yatir'?m.amount:-m.amount;for(const c of coupons)b+=payout(c)-c.stake;return b}
+let wreqs=[],modW=[];
+const wAmt=r=>Number(r.amount)||0;
+function balance(){let b=0;for(const m of moves)b+=m.type==='yatir'?m.amount:-m.amount;for(const r of wreqs)if(r.state==='onay')b+=r.type==='yatir'?wAmt(r):-wAmt(r);for(const c of coupons)b+=payout(c)-c.stake;return b}
+function pendingOut(){return wreqs.filter(r=>r.state==='bekliyor'&&r.type==='cek').reduce((s,r)=>s+wAmt(r),0)}
+function renderWPend(){const p=wreqs.filter(r=>r.state==='bekliyor');const el=$('#wPend');if(!p.length){el.innerHTML='';return}
+ const y=p.filter(r=>r.type==='yatir'),c=p.filter(r=>r.type==='cek');el.innerHTML='Moderatör onayı bekleyen: '+[y.length?'<b>'+tl(y.reduce((s,r)=>s+wAmt(r),0))+'</b> yatırma':'',c.length?'<b>'+tl(c.reduce((s,r)=>s+wAmt(r),0))+'</b> çekme':''].filter(Boolean).join(', ')}
 
 /* ---- render ---- */
 function render(){
@@ -510,7 +526,7 @@ function render(){
  const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
  const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
  $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
- renderHist();renderSum();pushLb();pushAdm();
+ renderHist();renderSum();renderWPend();pushLb();pushAdm();
  const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
 }
 const PER=5;
@@ -556,10 +572,12 @@ function renderSum(){const g=new Map();
   return '<div class="sr"><div><b>'+perLabel(k)+'</b><br><span>'+o.n+' kupon'+(o.t||o.y?' · '+o.t+' tuttu, '+o.y+' yattı':'')+(o.pend?' · '+tl(o.pend)+' bekliyor':'')+'</span></div><div class="srv"><span class="num '+cl+'">'+(o.set?(net>0?'+':net<0?'−':'')+tl(Math.abs(net)):'—')+'</span><span>Bahis '+tl(o.st)+'</span></div><div class="bar"><i class="'+cl+'" style="width:'+(o.set?Math.max(3,Math.abs(net)/mx*100):0)+'%"></i></div></div>'}).join('')}
 $('#tog').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;per=b.dataset.p;for(const x of document.querySelectorAll('#tog button'))x.setAttribute('aria-pressed',x===b);renderSum()});
 function renderHist(){
- const rows=[...moves.map(m=>({d:m.date,t:m.created||0,k:m.type==='yatir'?'Para yatırıldı':'Para çekildi',x:m.note||'',a:m.type==='yatir'?m.amount:-m.amount,id:m.id})),
+ const WL={bekliyor:'Onay bekliyor',onay:'Onaylandı',red:'Reddedildi'};
+ const rows=[...moves.map(m=>({d:m.date,t:m.created||0,k:m.type==='yatir'?'Para yatırıldı':'Para çekildi',x:((m.note||'')+' (eski kayıt)').trim(),a:m.type==='yatir'?m.amount:-m.amount})),
+  ...wreqs.map(r=>({d:r.date,t:cMs(r),k:(r.type==='yatir'?'Para yatırma':'Para çekme')+' · '+WL[r.state],x:[r.note,r.state==='red'&&r.reason?'Sebep: '+r.reason:''].filter(Boolean).join(' · '),a:(r.type==='yatir'?1:-1)*wAmt(r),off:r.state!=='onay',wid:r.state==='bekliyor'?r.id:null})),
   ...coupons.flatMap(c=>{const s=status(c),n=(c.matches||[]).length,lbl=n+' maç · Oran '+od(totalOdds(c));const r=[{d:c.date,t:cMs(c),k:'Kupon oynandı',x:lbl,a:-c.stake}];const p=payout(c);if(p)r.push({d:c.date,t:cMs(c)+1,k:s==='iade'?'Kupon iadesi':'Kupon tuttu',x:s==='tuttu'?n+' maç · Oran '+od(effOdds(c)):lbl,a:p});return r})]
   .sort((a,b)=>(b.d||'').localeCompare(a.d||'')||b.t-a.t);
- $('#hist').innerHTML=rows.length?'<table class="stack"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th class="r">Tutar</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+fdate(r.d)+'</td><td>'+r.k+'</td><td>'+esc(r.x)+'</td><td class="r num '+(r.a>=0?'pos':'neg')+'">'+(r.a>=0?'+':'−')+tl(Math.abs(r.a))+'</td><td>'+(r.id?'<button type="button" data-mv="'+esc(r.id)+'">Sil</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p style="color:var(--mute)">Henüz hareket yok.</p>';
+ $('#hist').innerHTML=rows.length?'<table class="stack"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th class="r">Tutar</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+fdate(r.d)+'</td><td>'+r.k+'</td><td>'+esc(r.x)+'</td><td class="r num '+(r.off?'':(r.a>=0?'pos':'neg'))+'"'+(r.off?' style="color:var(--mute);text-decoration:'+(r.k.includes('Reddedildi')?'line-through':'none')+'"':'')+'>'+(r.a>=0?'+':'−')+tl(Math.abs(r.a))+'</td><td>'+(r.wid?'<button type="button" data-wcan="'+esc(r.wid)+'">İptal et</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p style="color:var(--mute)">Henüz hareket yok.</p>';
 }
 
 /* ---- form ---- */
@@ -647,7 +665,7 @@ $('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  else if(t.dataset.prf){proofFor=t.dataset.prf;$('#prfIn').click()}
  else if(t.dataset.ed){const c=coupons.find(x=>x.id===t.dataset.ed);if(!c||eState(c)!=='acik')return;editing=c.id;$('#fD').value=c.date;$('#fS').value=nf.format(c.stake);$('#fN').value=c.note||'';$('#rows').innerHTML='';c.matches.forEach(m=>addRow({...m,s:'B'}));$('#fT').textContent='Kuponu düzenle';$('#fGo').textContent='Değişiklikleri kaydet';openForm();calc();watchFx();$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.del){const c=coupons.find(x=>x.id===t.dataset.del);if(!c||eState(c)!=='acik')return;dialog('Kupon silinsin mi?','<p>'+fdate(c.date)+' tarihli, '+tl(c.stake)+' bahisli kupon silinecek. Bakiye buna göre yeniden hesaplanır.</p>','Sil',true,()=>{coupons=coupons.filter(x=>x.id!==c.id);if(editing===c.id)resetForm();delCoupon(c.id);render();return true})}});
-$('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-mv]');if(!t)return;const m=moves.find(x=>x.id===t.dataset.mv);if(!m)return;dialog('Hareket silinsin mi?','<p>'+(m.type==='yatir'?'Yatırma':'Çekme')+': '+tl(m.amount)+'</p>','Sil',true,()=>{moves=moves.filter(x=>x.id!==m.id);saveMeta();render();return true})});
+$('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-wcan]');if(!t)return;const r=wreqs.find(x=>x.id===t.dataset.wcan);if(!r||r.state!=='bekliyor')return;dialog('Talep iptal edilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+' talebin ('+tl(wAmt(r))+') iptal edilecek.</p>','İptal et',true,()=>{wreqs=wreqs.filter(x=>x.id!==r.id);render();deleteDoc(fsDoc(fbDb,'wreq',r.id)).catch(()=>sync('Talep iptal edilemedi.'));return true})});
 
 /* ---- kanıt fotoğrafları ---- */
 let proofFor=null;
@@ -668,7 +686,19 @@ const closeD=()=>{$('#dlg').classList.remove('on');dOk=null};
 $('#dNo').onclick=closeD;$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeD()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))closeD();if(e.key==='Enter'&&e.target.closest('#dB'))$('#dOk').click()});
 $('#dOk').onclick=()=>{if(dOk&&dOk()!==false)closeD()};
-function wallet(type){dialog(type==='yatir'?'Cüzdana para yatır':'Cüzdandan para çek','<label for="wA">Tutar (₺)</label><input id="wA" inputmode="decimal" placeholder="500"><div style="height:10px"></div><label for="wD">Tarih</label><input type="date" id="wD" value="'+today()+'" max="'+today()+'"><div style="height:10px"></div><label for="wN">Not (isteğe bağlı)</label><input id="wN" placeholder="'+(type==='yatir'?'Başlangıç bakiyesi':'Hesaba aktarım')+'">','Kaydet',false,()=>{const a=parse($('#wA').value);if(!(a>0)){$('#dErr').textContent='Geçerli bir tutar gir.';return false}const wd=$('#wD').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(wd)){$('#dErr').textContent='Geçerli bir tarih seç.';return false}moves.push({id:rid('m-'),type,amount:Math.round(a*100)/100,note:$('#wN').value.trim(),date:wd,created:Date.now()});saveMeta();render();return true})}
+let wFiles=[];
+function wallet(type){if(!isApproved())return;wFiles=[];const out=type==='cek';
+ dialog(out?'Para çekme talebi':'Para yatırma talebi','<p style="color:var(--mute);font-size:14px">Talebin moderatöre gider; onaylanınca bakiyene '+(out?'yansır (düşülür)':'eklenir')+'.</p><label for="wA">Tutar (₺)</label><input id="wA" inputmode="decimal" placeholder="500"><div style="height:10px"></div><label for="wD">Tarih</label><input type="date" id="wD" value="'+today()+'" max="'+today()+'"><div style="height:10px"></div><label for="wN">Not (isteğe bağlı)</label><input id="wN" maxlength="140" placeholder="'+(out?'örn. banka hesabıma':'örn. havale ile yatırdım')+'"><div style="height:10px"></div><label for="wF">'+(out?'Fotoğraf (isteğe bağlı)':'Dekont / ekran görüntüsü (isteğe bağlı)')+' · en fazla 2</label><input type="file" id="wF" accept="image/*" multiple>','Talebi gönder',false,()=>{
+  const a=parse($('#wA').value);if(!(a>0)){$('#dErr').textContent='Geçerli bir tutar gir.';return false}
+  const wd=$('#wD').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(wd)){$('#dErr').textContent='Geçerli bir tarih seç.';return false}
+  if(out){const av=balance()-pendingOut();if(a>av+0.001){$('#dErr').textContent='Çekilebilir bakiyen '+tl(Math.max(0,av))+'.';return false}}
+  const fs=[...($('#wF').files||[])].slice(0,2);const id=rid('w-');const v={uid:myUid,name:myName(),type,amount:Math.round(a*100)/100,date:wd,note:$('#wN').value.trim().slice(0,140),state:'bekliyor',imgCount:fs.length};
+  wreqs=[...wreqs,{id,...v,created:Date.now()}];render();sync('Talep gönderiliyor…');
+  (async()=>{try{await setDoc(fsDoc(fbDb,'wreq',id),{...v,created:serverTimestamp()});
+    if(fs.length){let imgs=[];for(const[max,q] of [[1100,.62],[850,.5],[650,.42]]){imgs=[];for(const f of fs)imgs.push(await smallJpeg(f,max,q));if(imgs.reduce((s,x)=>s+x.length,0)<880000)break}
+     await setDoc(fsDoc(fbDb,'wreqimg',id),{uid:myUid,imgs})}
+    sync('Talebin moderatöre gönderildi.')}catch(e){sync('Talep gönderilemedi, tekrar dene.')}})();
+  return true})}
 $('#bDep').onclick=()=>wallet('yatir');$('#bWd').onclick=()=>wallet('cek');
 
 /* ---- kullanıcı adı ve sıralama ---- */
@@ -680,12 +710,12 @@ const isMod=()=>isAdmin()||!!(roles[myUid]&&roles[myUid].mod);
 const isApproved=()=>isMod()||!!(roles[myUid]&&roles[myUid].approved);
 function applyRole(){document.body.classList.toggle('ok',isApproved());$('#pendN').hidden=!rolesReady||isApproved();if(readerUrl)$('#phBtn').hidden=!isApproved();renderHello()}
 function renderHello(){const el=$('#hello');const n=myName();if(mode!=='db'||!n){el.innerHTML='';return}
- el.innerHTML='Merhaba, <b>'+esc(n)+'</b>'+(isMod()?'<button type="button" class="lnk" id="admBtn">Moderatör paneli'+(modQueue().length?' ('+modQueue().length+')':'')+'</button>':'')+'<button type="button" class="lnk" id="logout">Çıkış yap</button>'}
+ el.innerHTML='Merhaba, <b>'+esc(n)+'</b>'+(isMod()?'<button type="button" class="lnk" id="admBtn">Moderatör paneli'+((modQueue().length+modWPending().length)?' ('+(modQueue().length+modWPending().length)+')':'')+'</button>':'')+'<button type="button" class="lnk" id="logout">Çıkış yap</button>'}
 $('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload());if(e.target.closest('#admBtn'))openAdm()});
 /* ---- yönetim paneli ---- */
 const ADMINS=['alperakbyrk'];
 let lastAdm='',admRows={},admSub=false;
-function pushAdm(){if(mode!=='db'||!myUid||!myName()||!isApproved())return;let dep=0,wd=0;for(const m of moves)m.type==='yatir'?dep+=m.amount:wd+=m.amount;
+function pushAdm(){if(mode!=='db'||!myUid||!myName()||!isApproved())return;let dep=0,wd=0;for(const m of moves)m.type==='yatir'?dep+=m.amount:wd+=m.amount;for(const r of wreqs)if(r.state==='onay')r.type==='yatir'?dep+=wAmt(r):wd+=wAmt(r);
  const v={name:myName(),dep:Math.round(dep*100)/100,wd:Math.round(wd*100)/100,bal:Math.round(balance()*100)/100};const k=JSON.stringify(v);if(k===lastAdm)return;lastAdm=k;
  q1('adm',()=>fdb.doc('adm/'+myUid).set({...v,updated:Date.now()}))}
 function subAdm(){if(admSub||!isAdmin())return;admSub=true;fdb.collection('adm').onSnapshot(s=>{admRows={};for(const d of s.docs){const v=d.data();if(v)admRows[d.id]=v}renderAdm()},()=>{})}
@@ -700,8 +730,27 @@ function openAdm(){if(!isMod())return;subAdm();$('#adm').hidden=false;document.b
 function closeAdm(){$('#adm').hidden=true;document.body.style.overflow=''}
 let mTab='q',modSel={},proofView={};
 function modQueue(){return isMod()?modRows.filter(c=>eState(c)==='iletildi').sort((a,b)=>(tMs(a.forwardedAt)||cMs(a))-(tMs(b.forwardedAt)||cMs(b))):[]}
-function renderAdm(){if($('#adm').hidden||!isMod())return;const qn=modQueue().length;$('#mQn').textContent=qn?'('+qn+')':'';$('#mQ').hidden=mTab!=='q';$('#mU').hidden=mTab!=='u';
- if(mTab==='q')renderQueue();else renderUsers()}
+function relT(t){const m=Math.floor((Date.now()-t)/60000);if(m<1)return'az önce';if(m<60)return m+' dk önce';const hh=Math.floor(m/60);if(hh<24)return hh+' saat önce';return Math.floor(hh/24)+' gün önce'}
+function modWPending(){return isMod()?modW.filter(r=>r.state==='bekliyor').sort((a,b)=>cMs(a)-cMs(b)):[]}
+let wImgView={};
+function renderAdm(){if($('#adm').hidden||!isMod())return;const qn=modQueue().length,wn=modWPending().length;$('#mQn').textContent=qn?'('+qn+')':'';$('#mWn').textContent=wn?'('+wn+')':'';$('#mQ').hidden=mTab!=='q';$('#mW').hidden=mTab!=='w';$('#mU').hidden=mTab!=='u';
+ if(mTab==='q')renderQueue();else if(mTab==='w')renderWReq();else renderUsers()}
+function renderWReq(){const W2=$('#mW'),list=modWPending();const nm=r=>{const lr=lbRows.find(x=>x.id===r.uid);return lr&&lr.name?lr.name:String(r.name||'Üye')};
+ const done=modW.filter(r=>r.state!=='bekliyor').sort((a,b)=>tMs(b.decidedAt)-tMs(a.decidedAt)).slice(0,15);
+ W2.innerHTML=(list.length?'<div class="wq">'+list.map(r=>{const bal=admRows[r.uid]&&admRows[r.uid].bal!=null?Number(admRows[r.uid].bal):null;const iv=wImgView[r.id];
+  return '<article class="wqc '+(r.type==='yatir'?'yatir':'cek')+'"><div class="wqh"><div><b>'+esc(nm(r))+'</b><small>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+' · '+fdate(String(r.date||''))+' · '+relT(cMs(r))+'</small></div></div>'+
+  '<div class="wqa">'+(r.type==='yatir'?'+':'−')+tl(wAmt(r))+'</div>'+
+  (r.note?'<div class="wqi">Not: <b>'+esc(r.note)+'</b></div>':'')+(bal!=null&&isAdmin()?'<div class="wqi">Kullanıcının şu anki bakiyesi: <b>'+tl(bal)+'</b></div>':'')+
+  (iv?'<div class="mqp">'+(iv==='yukleniyor'?'<p class="fine">Fotoğraflar yükleniyor…</p>':iv.length?iv.map(u=>'<img alt="Talep fotoğrafı" src="'+esc(u)+'">').join(''):'<p class="fine">Fotoğraf yok.</p>')+'</div>':'')+
+  '<div class="mqa"><button type="button" class="go" data-wok="'+esc(r.id)+'">Onayla</button><button type="button" data-wno="'+esc(r.id)+'">Reddet</button>'+(r.imgCount?'<button type="button" data-wimg="'+esc(r.id)+'">'+(iv?'Fotoğrafları gizle':'Fotoğrafları gör ('+r.imgCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>':'<p class="fine">Bekleyen para talebi yok.</p>')+
+  (done.length?'<h3 class="mh2">Son kararlar</h3><div style="display:grid;gap:8px">'+done.map(r=>'<div class="wqd"><span><b>'+esc(nm(r))+'</b> · '+(r.type==='yatir'?'yatırma':'çekme')+' '+tl(wAmt(r))+(r.reason?' · '+esc(r.reason):'')+'</span><span class="'+(r.state==='onay'?'ok2':'no2')+'">'+(r.state==='onay'?'Onaylandı':'Reddedildi')+(r.decidedBy?' · '+esc(r.decidedBy):'')+'</span></div>').join('')+'</div>':'')}
+$('#mW').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ const id=b.dataset.wok||b.dataset.wno||b.dataset.wimg;const r=modW.find(x=>x.id===id);if(!r)return;
+ if(b.dataset.wimg){if(wImgView[id]){delete wImgView[id];renderWReq();return}wImgView[id]='yukleniyor';renderWReq();try{const s=await getDoc(fsDoc(fbDb,'wreqimg',id));const d=s.exists()?s.data():null;wImgView[id]=(d&&Array.isArray(d.imgs)?d.imgs:[]).filter(u=>typeof u==='string'&&u.startsWith('data:image/'))}catch(err){wImgView[id]=[]}renderWReq();return}
+ const ok=!!b.dataset.wok;
+ dialog(ok?'Talep onaylansın mı?':'Talep reddedilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+': <b>'+tl(wAmt(r))+'</b>. '+(ok?(r.type==='yatir'?'Tutar kullanıcının bakiyesine eklenecek.':'Tutar kullanıcının bakiyesinden düşülecek.'):'Bakiyede değişiklik olmayacak.')+'</p>'+(ok?'':'<label for="wR">Sebep (isteğe bağlı)</label><input id="wR" maxlength="140" placeholder="örn. dekont görünmüyor">'),ok?'Onayla':'Reddet',!ok,()=>{
+  const v={state:ok?'onay':'red',decidedBy:myName(),decidedAt:serverTimestamp()};if(!ok){const rs=$('#wR').value.trim().slice(0,140);if(rs)v.reason=rs}
+  modW=modW.map(x=>x.id===id?{...x,...v,decidedAt:Date.now()}:x);renderAdm();renderHello();setDoc(fsDoc(fbDb,'wreq',id),v,{merge:true}).catch(()=>sync('Karar kaydedilemedi.'));return true})});
 function renderQueue(){const Q=$('#mQ'),list=modQueue();
  if(!list.length){Q.innerHTML='<p class="fine">İletilen kupon yok. Kuponlar kullanıcı iletince ya da her gece 03.00\'te otomatik olarak buraya düşer.</p>';return}
  Q.innerHTML='<div class="mq">'+list.map(c=>{const sel=modSel[c.id]||(modSel[c.id]=(c.matches||[]).map(m=>['W','L','I'].includes(m.s)?m.s:'B'));const ms=c.matches||[];
@@ -860,13 +909,14 @@ function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot
  onSnapshot(fsCol(fbDb,'roles'),s=>{roles={};for(const d of s.docs)roles[d.id]=d.data()||{};rolesReady=true;applyRole();render();renderAdm();if(isMod()&&!modSub)subMod();migrate()},()=>{rolesReady=true;applyRole()});
  onSnapshot(query(cq,where('state','==','sonuc')),s=>{settledRows=s.docs.map(norm);renderFeed();renderLb();renderAdm()},()=>{settledRows=[];renderFeed();renderLb()});
  W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});
+ onSnapshot(query(fsCol(fbDb,'wreq'),where('uid','==',uid)),s=>{wreqs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
  onSnapshot(query(cq,where('uid','==',uid)),s=>{coupons=s.docs.map(norm);if(!s.metadata.fromCache){snapOk=true;clearTimeout(tm);if(!s.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}render();calc();migrate()},()=>{clearTimeout(tm);sync('Kayıtlarla bağlantı koptu; sayfayı yenileyince tekrar bağlanır.')});
  col.onSnapshot(snap=>{let mv=null;oldCoupons=[];for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta'){mv=Array.isArray(v.moves)?v.moves:[];metaMigrated=!!v.migrated}else if(d.id.startsWith('k-')&&Array.isArray(v.matches))oldCoupons.push({...v,id:d.id})}
   moves=(mv||[]).map(m=>({...m,amount:Number(m.amount)||0}));metaLoaded=!snap.metadata.fromCache||metaLoaded;render();migrate()},()=>{});
  setInterval(()=>{render();renderAdm();renderHello()},60000);
 }
 let modSub=false,oldCoupons=[],metaMigrated=false,metaLoaded=false,migrating=false;
-function subMod(){modSub=true;onSnapshot(query(fsCol(fbDb,'coupons'),where('state','in',['acik','iletildi'])),s=>{modRows=s.docs.map(d=>{const v=d.data()||{};return{id:d.id,...v,matches:Array.isArray(v.matches)?v.matches.map(m=>({...m})):[],stake:Number(v.stake)||0}});renderAdm();renderHello()},()=>{})}
+function subMod(){modSub=true;onSnapshot(fsCol(fbDb,'wreq'),s=>{modW=s.docs.map(d=>({id:d.id,...d.data()}));renderAdm();renderHello()},()=>{});if(!admSub){admSub=true;onSnapshot(fsCol(fbDb,'adm'),s=>{admRows={};for(const d of s.docs){const v=d.data();if(v)admRows[d.id]=v}renderAdm()},()=>{})}onSnapshot(query(fsCol(fbDb,'coupons'),where('state','in',['acik','iletildi'])),s=>{modRows=s.docs.map(d=>{const v=d.data()||{};return{id:d.id,...v,matches:Array.isArray(v.matches)?v.matches.map(m=>({...m})):[],stake:Number(v.stake)||0}});renderAdm();renderHello()},()=>{})}
 /* eski (gizli alandaki) kuponları ortak alana taşı ve moderatöre ilet */
 async function migrate(){if(migrating||!metaLoaded||metaMigrated||!rolesReady||!isApproved()||!oldCoupons.length)return;migrating=true;
  try{for(const o of oldCoupons){const id='m'+o.id;if(coupons.some(c=>c.id===id))continue;const ms=(o.matches||[]).map(m=>({n:String(m.n||''),p:String(m.p||''),o:Number(m.o)||1,s:['W','L','I'].includes(m.s)?m.s:'B',lg:String(m.lg||'')}));
