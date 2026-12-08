@@ -3,9 +3,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'alperakbyrk@kupondefteri.app'; }
     function roleDoc() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)); }
     function hasRole() { return exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function isOwner() { return signedIn() && request.auth.token.email == 'alperakbyrk@kupondefteri.app'; }
+    function isAdmin() { return isOwner() || (signedIn() && hasRole() && roleDoc().data.get('admin', false) == true); }
     function isMod() { return isAdmin() || (signedIn() && hasRole() && roleDoc().data.get('mod', false) == true); }
     function isApproved() { return isMod() || (signedIn() && hasRole() && roleDoc().data.get('approved', false) == true); }
     function ownName(n) { return n is string && request.auth.token.email == n.lower() + '@kupondefteri.app'; }
@@ -25,12 +26,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Roller: onay ve moderatörlük. Moderatör onay verir/kaldırır; moderatörlüğü sadece yönetici verir.
+    // Roller: onay, moderatörlük, yöneticilik.
+    // Moderatör onay verir/kaldırır; moderatör ve yönetici atamayı yöneticiler yapar.
+    // Yönetici olan birinin rolü siteden değiştirilemez (sadece Firebase konsolundan elle).
     match /roles/{uid} {
       allow read: if signedIn();
-      allow create: if isAdmin() || (isMod() && request.resource.data.get('mod', false) == false);
-      allow update: if isAdmin() || (isMod() && request.resource.data.get('mod', false) == resource.data.get('mod', false) && resource.data.get('mod', false) == false);
-      allow delete: if isAdmin();
+      allow create: if isAdmin()
+        || (isMod() && request.resource.data.get('mod', false) == false && request.resource.data.get('admin', false) == false);
+      allow update: if resource.data.get('admin', false) == false && (
+        isAdmin()
+        || (isMod() && resource.data.get('mod', false) == false
+            && request.resource.data.get('mod', false) == false
+            && request.resource.data.get('admin', false) == false));
+      allow delete: if isOwner();
     }
 
     // Kuponlar

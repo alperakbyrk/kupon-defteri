@@ -410,7 +410,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
    <div class="panel">
     <input id="admQ" type="search" placeholder="Üye ara…" aria-label="Üye ara">
     <div id="admT"></div>
-    <p class="fine">Onaylı kullanıcılar kupon ekleyebilir; onaysız kullanıcılar yalnızca sıralamayı ve sonuçlanan kuponları görür. Moderatör yetkisini yalnızca site yöneticisi verebilir. Üye silmek için: Firebase → Authentication → kullanıcının yanındaki üç nokta → Delete account.</p>
+    <p class="fine">Onaylı kullanıcılar kupon ekleyebilir; onaysız kullanıcılar yalnızca sıralamayı ve sonuçlanan kuponları görür. Moderatör ve yönetici yetkisini yalnızca yöneticiler verebilir. Yöneticilik siteden geri alınamaz; Firebase'den elle kaldırılır. Üye silmek için: Firebase → Authentication → kullanıcının yanındaki üç nokta → Delete account.</p>
    </div>
   </div>
  </div>
@@ -719,7 +719,7 @@ function pushAdm(){if(mode!=='db'||!myUid||!myName()||!isApproved())return;let d
  const v={name:myName(),dep:Math.round(dep*100)/100,wd:Math.round(wd*100)/100,bal:Math.round(balance()*100)/100};const k=JSON.stringify(v);if(k===lastAdm)return;lastAdm=k;
  q1('adm',()=>fdb.doc('adm/'+myUid).set({...v,updated:Date.now()}))}
 function subAdm(){if(admSub||!isAdmin())return;admSub=true;fdb.collection('adm').onSnapshot(s=>{admRows={};for(const d of s.docs){const v=d.data();if(v)admRows[d.id]=v}renderAdm()},()=>{})}
-const isAdmin=()=>{const n=myName();return !!n&&ADMINS.includes(n.toLowerCase())};
+const isAdmin=()=>{const n=myName();return (!!n&&ADMINS.includes(n.toLowerCase()))||!!(roles[myUid]&&roles[myUid].admin)};
 const myJoined=()=>{const u=fbAuth.currentUser,t=u&&u.metadata&&Date.parse(u.metadata.creationTime);return t||null};
 let beatOn=false;
 function beat(){if(!myUid||!lbRows.some(r=>r.id===myUid))return;const now=Date.now(),j=myJoined();const v={lastSeen:now};if(j)v.joined=j;fdb.doc('lb/'+myUid).merge(v).catch(()=>{})}
@@ -777,18 +777,21 @@ $('#mTab').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(
 function renderUsers(){const t=today();const all=[...(settledRows||[]),...modRows];
  const ids=new Set([...lbRows.map(r=>r.id),...Object.keys(roles)]);
  const us=[...ids].map(id=>{const r=lbRows.find(x=>x.id===id)||{},ro=roles[id]||{},name=typeof r.name==='string'?r.name:(ro.name||'Üye');const mine=all.filter(c=>c.uid===id),set=mine.filter(c=>c.state==='sonuc'),a=aggUser(set);
-  const w=admRows[id]||{},adm=ADMINS.includes(String(name).toLowerCase());
+  const w=admRows[id]||{},adm=ADMINS.includes(String(name).toLowerCase())||!!ro.admin;
   return{id,name,adm,mod:adm||!!ro.mod,ok:adm||!!ro.mod||!!ro.approved,seen:Number(r.lastSeen)||0,joined:Number(r.joined)||0,n:mine.length,open:mine.length-set.length,today:mine.filter(c=>c.date===t).length,dep:Number(w.dep)||0,wd:Number(w.wd)||0,bal:w.bal==null?null:Number(w.bal),...a}});
  const on=us.filter(u=>Date.now()-u.seen<6*60000).length,td=us.filter(u=>u.seen&&ymd(new Date(u.seen))===t).length,okn=us.filter(u=>u.ok).length,tc=us.reduce((s,u)=>s+u.today,0);
  $('#admK').innerHTML=[['Toplam üye',us.length],['Onaylı',okn],['Onay bekleyen',us.length-okn],['Şu an aktif',on],['Bugün giren',td],['Bugün oynanan kupon',tc]].concat(isAdmin()?[['Toplam yatırılan',tl(us.reduce((s,u)=>s+u.dep,0))],['Toplam çekilen',tl(us.reduce((s,u)=>s+u.wd,0))]]:[]).map(([k,v])=>'<div class="ak"><b class="num">'+v+'</b><span>'+k+'</span></div>').join('');
  const q=$('#admQ').value.trim().toLocaleLowerCase('tr');const list=us.filter(u=>!q||String(u.name).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>(a.ok-b.ok)||(b.seen-a.seen));
  $('#admT').innerHTML=list.length?'<table class="stack"><thead><tr><th>Kullanıcı</th><th>Durum</th><th>Son görülme</th><th>Üyelik</th><th>Kupon</th><th>Tuttu / Yattı</th><th class="r">Net</th>'+(isAdmin()?'<th class="r">Yatırılan</th><th class="r">Çekilen</th><th class="r">Bakiye</th>':'')+'<th>İşlem</th></tr></thead><tbody>'+list.map(u=>{const net=u.pay-u.set;
   const st=u.adm?'<span class="rtag md">Yönetici</span>':u.mod?'<span class="rtag md">Moderatör</span>':u.ok?'<span class="rtag ok">Onaylı</span>':'<span class="rtag no">Onaysız</span>';
-  const btn=u.adm?'':((u.mod&&!isAdmin())?'':'<button type="button" class="ub'+(u.ok?'':' on2')+'" data-apv="'+esc(u.id)+'" data-v="'+(u.ok?0:1)+'">'+(u.ok?'Onayı kaldır':'Onayla')+'</button>')+(isAdmin()&&!u.adm?' <button type="button" class="ub" data-mod="'+esc(u.id)+'" data-v="'+(u.mod?0:1)+'">'+(u.mod?'Moderatörlükten al':'Moderatör yap')+'</button>':'');
+  const btn=u.adm?'':((u.mod&&!isAdmin())?'':'<button type="button" class="ub'+(u.ok?'':' on2')+'" data-apv="'+esc(u.id)+'" data-v="'+(u.ok?0:1)+'">'+(u.ok?'Onayı kaldır':'Onayla')+'</button>')+(isAdmin()&&!u.adm?' <button type="button" class="ub" data-mod="'+esc(u.id)+'" data-v="'+(u.mod?0:1)+'">'+(u.mod?'Moderatörlükten al':'Moderatör yap')+'</button> <button type="button" class="ub" data-adm="'+esc(u.id)+'">Yönetici yap</button>':'');
   return'<tr><td><b>'+esc(u.name)+'</b></td><td>'+st+'</td><td>'+ago(u.seen)+'</td><td>'+(u.joined?new Date(u.joined).toLocaleDateString('tr-TR'):'—')+'</td><td>'+u.n+(u.open?' <small>('+u.open+' bekliyor)</small>':'')+'</td><td>'+u.t+' / '+u.y+'</td><td class="r num '+(net>0?'pos':net<0?'neg':'')+'">'+(net>0?'+':net<0?'−':'')+tl(Math.abs(net))+'</td>'+(isAdmin()?'<td class="r num">'+tl(u.dep)+'</td><td class="r num">'+tl(u.wd)+'</td><td class="r num '+(u.bal<0?'neg':'')+'">'+(u.bal==null?'—':tl(u.bal))+'</td>':'')+'<td>'+(btn||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="fine">Üye bulunamadı.</p>'}
 $('#admT').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- const id=b.dataset.apv||b.dataset.mod;if(!id)return;if(b.dataset.mod&&!isAdmin())return;const cur=roles[id]||{},lr=lbRows.find(r=>r.id===id),name=lr&&lr.name?lr.name:(cur.name||'');
- const v={name,approved:b.dataset.apv?b.dataset.v==='1':!!cur.approved,mod:b.dataset.mod?b.dataset.v==='1':!!cur.mod,by:myName(),at:Date.now()};
+ if(b.dataset.adm){if(!isAdmin())return;const id=b.dataset.adm,cur=roles[id]||{},lr=lbRows.find(r=>r.id===id),name=lr&&lr.name?lr.name:(cur.name||'');if(cur.admin)return;
+  dialog('Yönetici yapılsın mı?','<p><b>'+esc(name)+'</b> yönetici olacak: kullanıcıları onaylayabilir, moderatör ve yönetici atayabilir, sonuçlanan kuponları silebilir ve herkesin cüzdan toplamlarını görebilir.</p><p><b>Bu işlem siteden geri alınamaz.</b> Yöneticilikten almak sadece Firebase üzerinden elle yapılabilir.</p>','Yönetici yap',true,()=>{
+   const v={name,approved:true,mod:true,admin:true,by:myName(),at:Date.now()};roles={...roles,[id]:v};renderUsers();setDoc(fsDoc(fbDb,'roles',id),v).catch(()=>sync('Yönetici yapılamadı.'));return true});return}
+ const id=b.dataset.apv||b.dataset.mod;if(!id)return;if(b.dataset.mod&&!isAdmin())return;const cur=roles[id]||{},lr=lbRows.find(r=>r.id===id),name=lr&&lr.name?lr.name:(cur.name||'');if(cur.admin)return;
+ const v={name,approved:b.dataset.apv?b.dataset.v==='1':!!cur.approved,mod:b.dataset.mod?b.dataset.v==='1':!!cur.mod,admin:false,by:myName(),at:Date.now()};
  if(v.mod)v.approved=true;
  roles={...roles,[id]:v};renderUsers();setDoc(fsDoc(fbDb,'roles',id),v).catch(()=>sync('Yetki değiştirilemedi.'))});
 $('#admX').onclick=closeAdm;$('#admQ').addEventListener('input',renderAdm);
