@@ -697,7 +697,7 @@ function wallet(type){if(!isApproved())return;wFiles=[];const out=type==='cek';
   (async()=>{try{await setDoc(fsDoc(fbDb,'wreq',id),{...v,created:serverTimestamp()});
     if(fs.length){let imgs=[];for(const[max,q] of [[1100,.62],[850,.5],[650,.42]]){imgs=[];for(const f of fs)imgs.push(await smallJpeg(f,max,q));if(imgs.reduce((s,x)=>s+x.length,0)<880000)break}
      await setDoc(fsDoc(fbDb,'wreqimg',id),{uid:myUid,imgs})}
-    sync('Talebin moderatöre gönderildi.')}catch(e){sync('Talep gönderilemedi, tekrar dene.')}})();
+    sync('Talebin moderatöre gönderildi.')}catch(e){wreqs=wreqs.filter(x=>x.id!==id);render();sync('Talep gönderilemedi ('+(e&&e.code||'hata')+'). Firebase kuralları güncel olmayabilir.')}})();
   return true})}
 $('#bDep').onclick=()=>wallet('yatir');$('#bWd').onclick=()=>wallet('cek');
 
@@ -909,14 +909,14 @@ function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot
  onSnapshot(fsCol(fbDb,'roles'),s=>{roles={};for(const d of s.docs)roles[d.id]=d.data()||{};rolesReady=true;applyRole();render();renderAdm();if(isMod()&&!modSub)subMod();migrate()},()=>{rolesReady=true;applyRole()});
  onSnapshot(query(cq,where('state','==','sonuc')),s=>{settledRows=s.docs.map(norm);renderFeed();renderLb();renderAdm()},()=>{settledRows=[];renderFeed();renderLb()});
  W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});
- onSnapshot(query(fsCol(fbDb,'wreq'),where('uid','==',uid)),s=>{wreqs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+ onSnapshot(query(fsCol(fbDb,'wreq'),where('uid','==',uid)),s=>{wreqs=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{sync('Para talepleri okunamadı ('+(e&&e.code||'hata')+'). Firebase kuralları güncel olmayabilir.')});
  onSnapshot(query(cq,where('uid','==',uid)),s=>{coupons=s.docs.map(norm);if(!s.metadata.fromCache){snapOk=true;clearTimeout(tm);if(!s.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}render();calc();migrate()},()=>{clearTimeout(tm);sync('Kayıtlarla bağlantı koptu; sayfayı yenileyince tekrar bağlanır.')});
  col.onSnapshot(snap=>{let mv=null;oldCoupons=[];for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta'){mv=Array.isArray(v.moves)?v.moves:[];metaMigrated=!!v.migrated}else if(d.id.startsWith('k-')&&Array.isArray(v.matches))oldCoupons.push({...v,id:d.id})}
   moves=(mv||[]).map(m=>({...m,amount:Number(m.amount)||0}));metaLoaded=!snap.metadata.fromCache||metaLoaded;render();migrate()},()=>{});
  setInterval(()=>{render();renderAdm();renderHello()},60000);
 }
 let modSub=false,oldCoupons=[],metaMigrated=false,metaLoaded=false,migrating=false;
-function subMod(){modSub=true;onSnapshot(fsCol(fbDb,'wreq'),s=>{modW=s.docs.map(d=>({id:d.id,...d.data()}));renderAdm();renderHello()},()=>{});if(!admSub){admSub=true;onSnapshot(fsCol(fbDb,'adm'),s=>{admRows={};for(const d of s.docs){const v=d.data();if(v)admRows[d.id]=v}renderAdm()},()=>{})}onSnapshot(query(fsCol(fbDb,'coupons'),where('state','in',['acik','iletildi'])),s=>{modRows=s.docs.map(d=>{const v=d.data()||{};return{id:d.id,...v,matches:Array.isArray(v.matches)?v.matches.map(m=>({...m})):[],stake:Number(v.stake)||0}});renderAdm();renderHello()},()=>{})}
+function subMod(){modSub=true;onSnapshot(fsCol(fbDb,'wreq'),s=>{modW=s.docs.map(d=>({id:d.id,...d.data()}));renderAdm();renderHello()},e=>{sync('Para talepleri okunamadı ('+(e&&e.code||'hata')+'). Firebase kuralları güncel olmayabilir.')});if(!admSub){admSub=true;onSnapshot(fsCol(fbDb,'adm'),s=>{admRows={};for(const d of s.docs){const v=d.data();if(v)admRows[d.id]=v}renderAdm()},()=>{})}onSnapshot(query(fsCol(fbDb,'coupons'),where('state','in',['acik','iletildi'])),s=>{modRows=s.docs.map(d=>{const v=d.data()||{};return{id:d.id,...v,matches:Array.isArray(v.matches)?v.matches.map(m=>({...m})):[],stake:Number(v.stake)||0}});renderAdm();renderHello()},()=>{})}
 /* eski (gizli alandaki) kuponları ortak alana taşı ve moderatöre ilet */
 async function migrate(){if(migrating||!metaLoaded||metaMigrated||!rolesReady||!isApproved()||!oldCoupons.length)return;migrating=true;
  try{for(const o of oldCoupons){const id='m'+o.id;if(coupons.some(c=>c.id===id))continue;const ms=(o.matches||[]).map(m=>({n:String(m.n||''),p:String(m.p||''),o:Number(m.o)||1,s:['W','L','I'].includes(m.s)?m.s:'B',lg:String(m.lg||'')}));
