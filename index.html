@@ -384,6 +384,10 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .mqa .go{background:var(--pitch);color:#fff;border:0}.mqa .go:disabled{opacity:.45}
 .mqp{padding:0 14px 12px;display:grid;gap:8px}.mqp img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .mqn{padding:0 14px 10px;font-size:14px;color:var(--wait)}
+.hv{margin:0 14px 12px;display:grid;gap:8px}
+.hvi{border:1px dashed var(--wait);border-radius:10px;padding:8px 10px;font-size:14px;background:light-dark(#fffaf0,#221d0e)}
+.hvh{font-weight:700;color:var(--wait);margin-bottom:2px}.hvs{margin-bottom:4px}.hvm{padding:2px 0}
+.chg{color:var(--lose);font-weight:600}
 .wq{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
 .wqc{background:var(--card);border:2px solid var(--wait);border-radius:14px;overflow:hidden}
 .wqc.yatir .wqa{color:var(--win)}.wqc.cek .wqa{color:var(--lose)}
@@ -514,6 +518,7 @@ const resOf=ms=>{const ss=(ms||[]).map(m=>m.s||'B');if(!ss.length||ss.includes('
 const status=c=>c.state==='sonuc'&&['tuttu','yatti','iade'].includes(c.status)?c.status:'bekliyor';
 const cMs=c=>{const v=c&&c.created;return v&&typeof v.toMillis==='function'?v.toMillis():(Number(v)||Date.now())};
 const tMs=v=>v&&typeof v.toMillis==='function'?v.toMillis():(Number(v)||0);
+const dtStr=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('tr-TR')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const cutoff=()=>Math.floor(Date.now()/864e5)*864e5; /* Türkiye 03:00 = UTC 00:00 */
 const eState=c=>c.state==='sonuc'?'sonuc':(c.state==='iletildi'||cMs(c)<cutoff())?'iletildi':'acik';
 const totalOdds=c=>(c.matches||[]).reduce((a,m)=>a*(Number(m.o)||1),1);
@@ -570,7 +575,7 @@ function slip(c){
  const p=payout(c),e=s==='bekliyor'?c.stake*totalOdds(c):p;
  const badge=es==='acik'?'<span class="badge b-bekliyor">Açık</span>':es==='iletildi'?'<span class="badge b-mod">Moderatörde</span>':'<span class="badge b-'+s+'">'+LBL[s]+'</span>';
  let act='';
- if(es==='acik')act='<div class="sa"><button type="button" class="fwd" data-fwd="'+esc(c.id)+'">Moderatöre ilet</button><button type="button" data-ed="'+esc(c.id)+'">Düzenle</button><button type="button" data-del="'+esc(c.id)+'">Sil</button></div><div class="lock">Gece 03.00\'te otomatik olarak moderatöre iletilir.</div>';
+ if(es==='acik')act='<div class="sa"><button type="button" class="fwd" data-fwd="'+esc(c.id)+'">Moderatöre ilet</button><button type="button" data-ed="'+esc(c.id)+'">Düzenle</button></div><div class="lock">'+(c.history&&c.history.length?'Düzenlendi ('+c.history.length+' kez, son: '+dtStr(tMs(c.editedAt)||c.history[c.history.length-1].at)+'). Moderatör önceki hallerini görebilir. ':'')+'Gece 03.00\'te otomatik olarak moderatöre iletilir.</div>';
  else if(es==='iletildi')act=(c.proofReq?'<div class="prq"><b>Moderatör kanıt istiyor</b>'+(c.proofNote?esc(c.proofNote)+'<br>':'')+(c.proofCount?c.proofCount+' fotoğraf gönderildi. ':'')+'En fazla 2 fotoğraf ekleyebilirsin.<button type="button" data-prf="'+esc(c.id)+'">'+(c.proofCount?'Fotoğrafları değiştir':'Kanıt fotoğrafı ekle')+'</button></div>':'')+'<div class="lock">'+(c.state==='iletildi'?'Moderatöre iletildi':'03.00\'te otomatik iletildi')+', sonuç bekleniyor.</div>';
  else act='<div class="lock">'+(c.resolvedBy?esc(c.resolvedBy)+' sonuçlandırdı. ':'')+'Sonuçlanan kupon değiştirilemez.</div>';
  return '<article class="slip '+cls+'"><div class="sh"><div><small>'+fdate(c.date)+' · '+(n>1?n+' maçlı kombine':'Tek maç')+'</small></div>'+badge+'</div>'+
@@ -676,7 +681,11 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();const f=readForm();cons
  const prev=editing&&coupons.find(c=>c.id===editing);
  if(prev&&eState(prev)!=='acik'){er.textContent='Bu kupon artık moderatörde, düzenlenemez.';return}
  const v={date:f.date||today(),stake:Math.round(f.stake*100)/100,note:f.note,matches:f.matches.map(m=>({n:m.n,p:m.p,o:Math.round(m.o*100)/100,s:'B',lg:m.lg||''}))};v.odds=Math.round(totalOdds(v)*100)/100;
- if(prev){coupons=coupons.map(x=>x.id===prev.id?{...x,...v}:x);saveCoupon(prev.id,v,false)}
+ if(prev){const snap=x=>JSON.stringify([x.date,Number(x.stake),x.note||'',(x.matches||[]).map(m=>[m.n,m.p,Number(m.o),m.lg||''])]);
+  if(snap(prev)===snap(v)){resetForm();closeForm();sync('Değişiklik yok.');return}
+  const old={at:Date.now(),date:prev.date,stake:Number(prev.stake)||0,note:prev.note||'',odds:Math.round(totalOdds(prev)*100)/100,matches:(prev.matches||[]).map(m=>({n:m.n,p:m.p||'',o:Number(m.o)||1,lg:m.lg||''}))};
+  v.history=[...(Array.isArray(prev.history)?prev.history:[]),old];
+  coupons=coupons.map(x=>x.id===prev.id?{...x,...v,editedAt:Date.now()}:x);saveCoupon(prev.id,{...v,editedAt:serverTimestamp()},false)}
  else{const id=rid('k-');coupons.push({id,uid:myUid,name:myName(),state:'acik',created:Date.now(),...v});saveCoupon(id,v,true)}
  resetForm();closeForm();render()});
 
@@ -796,7 +805,7 @@ document.addEventListener('visibilitychange',()=>{if(beatOn&&document.visibility
 function ago(t){if(!t)return'—';const d=Date.now()-t,m=Math.floor(d/60000);if(m<6)return'<span class="onl">Şu an aktif</span>';if(m<60)return m+' dk önce';const dt=new Date(t),hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');if(ymd(dt)===today())return'Bugün '+hm;const y=new Date();y.setDate(y.getDate()-1);if(ymd(dt)===ymd(y))return'Dün '+hm;const g=Math.floor(d/864e5);return g<30?g+' gün önce':dt.toLocaleDateString('tr-TR')}
 function openAdm(){if(!isMod())return;subAdm();$('#adm').hidden=false;document.body.style.overflow='hidden';renderAdm();$('#admX').focus()}
 function closeAdm(){$('#adm').hidden=true;document.body.style.overflow=''}
-let mTab='q',modSel={},proofView={};
+let mTab='q',modSel={},proofView={},histView={};
 function modQueue(){return isMod()?modRows.filter(c=>eState(c)==='iletildi').sort((a,b)=>(tMs(a.forwardedAt)||cMs(a))-(tMs(b.forwardedAt)||cMs(b))):[]}
 function relT(t){const m=Math.floor((Date.now()-t)/60000);if(m<1)return'az önce';if(m<60)return m+' dk önce';const hh=Math.floor(m/60);if(hh<24)return hh+' saat önce';return Math.floor(hh/24)+' gün önce'}
 function modWPending(){return isMod()?modW.filter(r=>r.state==='bekliyor').sort((a,b)=>cMs(a)-cMs(b)):[]}
@@ -825,11 +834,13 @@ function renderQueue(){const Q=$('#mQ'),list=modQueue();
   const tmp={...c,matches:ms.map((m,i)=>({...m,s:sel[i]}))},res=resOf(tmp.matches);
   const lr=lbRows.find(r=>r.id===c.uid),nm=lr&&lr.name?lr.name:String(c.name||'Üye');
   return '<article class="mqc"><div class="mqh"><div><b>'+esc(nm)+'</b><small>'+fdate(String(c.date||''))+' · '+(ms.length>1?ms.length+' maçlı kombine':'Tek maç')+' · '+(c.state==='iletildi'?'kullanıcı iletti':'03.00\'te otomatik')+'</small></div>'+(c.proofReq?'<span class="tagx">Kanıt istendi'+(c.proofCount?' · '+c.proofCount+' foto geldi':'')+'</span>':'')+'</div>'+
+  (c.history&&c.history.length?'<div class="mqn"><b>Kullanıcı bu kuponu düzenledi</b> · '+c.history.length+' kez · son düzenleme '+dtStr(tMs(c.editedAt)||c.history[c.history.length-1].at)+'</div>':'')+
   (c.note?'<div class="mqn" style="color:var(--mute)">'+esc(c.note)+'</div>':'')+
+  (histView[c.id]&&c.history?'<div class="hv">'+c.history.slice().reverse().map((o,k)=>{const nth=c.history.length-k;return '<div class="hvi"><div class="hvh">Önceki hal '+nth+' · '+dtStr(Number(o.at))+' tarihinde değiştirildi</div><div class="hvs">'+fdate(String(o.date||''))+' · Bahis '+tl(Number(o.stake)||0)+' · Oran '+od(Number(o.odds)||1)+(Number(o.stake)!==Number(c.stake)?' <span class="chg">(şimdi '+tl(Number(c.stake)||0)+')</span>':'')+'</div>'+(Array.isArray(o.matches)?o.matches:[]).map(m=>{const now=(c.matches||[]).find(x=>x.n===m.n);const ch=!now?' <span class="chg">(çıkarıldı)</span>':(now.p!==m.p||Number(now.o)!==Number(m.o))?' <span class="chg">(şimdi '+esc(now.p||'—')+' · '+od(Number(now.o)||1)+')</span>':'';return '<div class="hvm">'+esc(m.n)+' · '+esc(m.p||'—')+' · '+od(Number(m.o)||1)+ch+'</div>'}).join('')+(o.note?'<div class="hvm" style="color:var(--mute)">Not: '+esc(o.note)+'</div>':'')+'</div>'}).join('')+'</div>':'')+
   ms.map((m,i)=>'<div class="mqm s-'+sel[i]+'"><div class="mt"><strong>'+esc(m.n)+'</strong><span class="num">'+od(Number(m.o)||1)+'</span></div><small>'+esc(m.p||'—')+(m.lg?' · '+esc(m.lg):'')+'</small><div class="seg">'+[['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-ms="'+esc(c.id)+'" data-i="'+i+'" data-v="'+v+'" aria-pressed="'+(sel[i]===v)+'">'+l+'</button>').join('')+'</div></div>').join('')+
   '<div class="mqf"><div><span>Bahis</span><b>'+tl(Number(c.stake)||0)+'</b></div><div><span>Oran</span><b>'+od(totalOdds(c))+'</b></div><div><span>Sonuç</span><b>'+(res?LBL[res]:'—')+'</b></div></div>'+
   (proofView[c.id]?'<div class="mqp">'+(proofView[c.id]==='yukleniyor'?'<p class="fine">Fotoğraflar yükleniyor…</p>':proofView[c.id].length?proofView[c.id].map(u=>'<img alt="Kanıt fotoğrafı" src="'+esc(u)+'">').join(''):'<p class="fine">Fotoğraf yok.</p>')+'</div>':'')+
-  (res?'':'<div class="mqn">Sonuçlandırmak için her maçın sonucunu seç.</div>')+'<div class="mqa"><button type="button" class="go" data-settle="'+esc(c.id)+'"'+(res?'':' disabled')+'>Sonuçlandır</button><button type="button" data-ask="'+esc(c.id)+'">'+(c.proofReq?'Kanıt notunu değiştir':'Kanıt iste')+'</button>'+(c.proofCount?'<button type="button" data-see="'+esc(c.id)+'">'+(proofView[c.id]?'Fotoğrafları gizle':'Fotoğrafları gör ('+c.proofCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>'}
+  (res?'':'<div class="mqn">Sonuçlandırmak için her maçın sonucunu seç.</div>')+'<div class="mqa"><button type="button" class="go" data-settle="'+esc(c.id)+'"'+(res?'':' disabled')+'>Sonuçlandır</button><button type="button" data-ask="'+esc(c.id)+'">'+(c.proofReq?'Kanıt notunu değiştir':'Kanıt iste')+'</button>'+(c.history&&c.history.length?'<button type="button" data-hist="'+esc(c.id)+'">'+(histView[c.id]?'Önceki hali gizle':'Önceki hali gör')+'</button>':'')+(c.proofCount?'<button type="button" data-see="'+esc(c.id)+'">'+(proofView[c.id]?'Fotoğrafları gizle':'Fotoğrafları gör ('+c.proofCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>'}
 $('#mQ').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ms){const s=modSel[b.dataset.ms];if(!s)return;const i=+b.dataset.i;s[i]=s[i]===b.dataset.v?'B':b.dataset.v;renderQueue();return}
  if(b.dataset.settle){const c=modRows.find(x=>x.id===b.dataset.settle);if(!c)return;const ms=(c.matches||[]).map((m,i)=>({...m,s:modSel[c.id][i]}));const res=resOf(ms);if(!res)return;const tmp={...c,matches:ms};
@@ -839,6 +850,7 @@ $('#mQ').addEventListener('click',async e=>{const b=e.target.closest('button');i
    modRows=modRows.filter(x=>x.id!==c.id);delete modSel[c.id];renderAdm();renderHello();
    setDoc(fsDoc(fbDb,'coupons',c.id),v,{merge:true}).then(()=>modAct('sonuc',uName(c.uid,c.name)+' kuponunu sonuçlandırdı: '+LBL[res],cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),c.uid,'Kuponun sonuçlandı: '+LBL[res]+'. '+cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),res)).catch(()=>sync('Sonuçlandırılamadı, tekrar dene.'));return true});return}
  if(b.dataset.ask){const c=modRows.find(x=>x.id===b.dataset.ask);if(!c)return;dialog('Kullanıcıdan kanıt iste','<p>Kullanıcı en fazla 2 fotoğraf ekleyebilecek.</p><label for="pNote">Not (isteğe bağlı)</label><input id="pNote" maxlength="140" placeholder="örn. kupon sonucunun ekran görüntüsü" value="'+esc(c.proofNote||'')+'">','Kanıt iste',false,()=>{const pn=$('#pNote').value.trim().slice(0,140);setDoc(fsDoc(fbDb,'coupons',c.id),{proofReq:true,proofNote:pn},{merge:true}).then(()=>modAct('kanit',uName(c.uid,c.name)+' kullanıcısından kanıt istedi',cSum(c)+(pn?' · not: '+pn:''),c.uid,'Moderatör kuponun için kanıt fotoğrafı istiyor. '+cSum(c)+(pn?' · '+pn:''),'kanit')).catch(()=>sync('İstek gönderilemedi.'));return true});return}
+ if(b.dataset.hist){const id=b.dataset.hist;histView[id]=!histView[id];renderQueue();return}
  if(b.dataset.see){const id=b.dataset.see;if(proofView[id]){delete proofView[id];renderQueue();return}proofView[id]='yukleniyor';renderQueue();
   try{const s=await getDoc(fsDoc(fbDb,'proofs',id));const d=s.exists()?s.data():null;proofView[id]=(d&&Array.isArray(d.imgs)?d.imgs:[]).filter(u=>typeof u==='string'&&u.startsWith('data:image/'))}catch(err){proofView[id]=[]}renderQueue()}});
 $('#mTab').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;mTab=b.dataset.t;for(const x of document.querySelectorAll('#mTab button'))x.setAttribute('aria-pressed',x===b);renderAdm()});

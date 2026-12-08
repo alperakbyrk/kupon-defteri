@@ -58,10 +58,15 @@ service cloud.firestore {
       allow update: if signedIn() && (
         // Sahibi: sonuçlanmamış kuponda
         (resource.data.uid == request.auth.uid && resource.data.state != 'sonuc' && (
-          // 03:00'ten önce oluşturulmuş ve henüz iletilmemişse düzenleyebilir / iletebilir
+          // 03:00'ten önce oluşturulmuş ve henüz iletilmemişse düzenleyebilir / iletebilir.
+          // Düzenlemede önceki hal geçmişe eklenmek zorunda (geçmiş tek tek büyür, düzenleme saati sunucu saatidir).
           (resource.data.state == 'acik' && resource.data.created.toMillis() >= dayStart()
             && request.resource.data.state in ['acik', 'iletildi']
-            && changed().hasOnly(['date', 'stake', 'note', 'matches', 'odds', 'state', 'forwardedAt']))
+            && changed().hasOnly(['date', 'stake', 'note', 'matches', 'odds', 'state', 'forwardedAt', 'history', 'editedAt'])
+            && (!changed().hasAny(['date', 'stake', 'note', 'matches', 'odds'])
+                || (request.resource.data.history is list
+                    && request.resource.data.history.size() == resource.data.get('history', []).size() + 1
+                    && request.resource.data.editedAt == request.time)))
           // her zaman moderatöre iletebilir
           || (request.resource.data.state == 'iletildi' && changed().hasOnly(['state', 'forwardedAt']))
           // moderatör kanıt istediyse fotoğraf sayısını bildirebilir
@@ -71,11 +76,8 @@ service cloud.firestore {
         || (isMod() && changed().hasOnly(['matches', 'state', 'status', 'payout', 'odds', 'settledAt', 'resolvedBy', 'proofReq', 'proofNote']))
       );
 
-      // Sahibi sadece 03:00'ten önce ve iletmeden silebilir; yönetici her zaman
-      allow delete: if signedIn() && (
-        (resource.data.uid == request.auth.uid && resource.data.state == 'acik' && resource.data.created.toMillis() >= dayStart())
-        || isAdmin()
-      );
+      // Kuponları sadece yönetici silebilir
+      allow delete: if isAdmin();
     }
 
     // Kanıt fotoğrafları: sahibi ve moderatörler görür; sadece kupon sahibi yükler (en fazla 2)
