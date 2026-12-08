@@ -130,6 +130,29 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Bildirimler: herkes sadece kendine gelenleri görür ve okundu işaretler; moderatörler oluşturur.
+    match /notif/{nid} {
+      allow read: if signedIn() && resource.data.to == request.auth.uid;
+      allow create: if isMod()
+        && request.resource.data.to is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 200
+        && request.resource.data.read == false;
+      allow update: if signedIn() && resource.data.to == request.auth.uid && changed().hasOnly(['read']);
+      allow delete: if signedIn() && resource.data.to == request.auth.uid;
+    }
+
+    // İşlem kaydı: sadece moderatörler görür; moderatör kendi adına ekler; değiştirilemez, silinemez.
+    match /log/{lid} {
+      allow read: if isMod();
+      allow create: if isMod()
+        && request.resource.data.byUid == request.auth.uid
+        && ownName(request.resource.data.by)
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 200;
+      allow update, delete: if false;
+    }
+
     // Cüzdan toplamları: herkes kendi satırını yazar, sadece yönetici okur
     match /adm/{uid} {
       allow read: if isAdmin();

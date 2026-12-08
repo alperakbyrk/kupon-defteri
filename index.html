@@ -402,9 +402,10 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 <div class="adm" id="adm" role="dialog" aria-modal="true" aria-labelledby="admTi" hidden>
  <div class="admh"><h2 id="admTi">Moderatör paneli</h2><button type="button" id="admX">Kapat</button></div>
  <div class="admb wrap">
-  <div class="tog mtab" id="mTab"><button type="button" data-t="q" aria-pressed="true">İletilen kuponlar <span id="mQn"></span></button><button type="button" data-t="w" aria-pressed="false">Para talepleri <span id="mWn"></span></button><button type="button" data-t="u" aria-pressed="false">Kullanıcılar</button></div>
+  <div class="tog mtab" id="mTab"><button type="button" data-t="q" aria-pressed="true">İletilen kuponlar <span id="mQn"></span></button><button type="button" data-t="w" aria-pressed="false">Para talepleri <span id="mWn"></span></button><button type="button" data-t="u" aria-pressed="false">Kullanıcılar</button><button type="button" data-t="l" aria-pressed="false">İşlem kaydı</button></div>
   <div id="mQ"></div>
   <div id="mW" hidden></div>
+  <div id="mL" hidden></div>
   <div id="mU" hidden>
    <div class="akr" id="admK"></div>
    <div class="panel">
@@ -429,6 +430,27 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 </style>
 <div class="prof" id="prof" role="dialog" aria-modal="true" aria-labelledby="prT" hidden>
  <div class="panel"><div class="prhd"><h2 id="prT">Profil</h2><button type="button" id="prX">Kapat</button></div><div id="prB"></div></div>
+</div>
+
+<style>
+.ntf{position:fixed;inset:0;z-index:17;background:rgba(0,0,0,.35);display:grid;place-items:start end;padding:12px}
+.ntf[hidden]{display:none}
+.ntf .panel{width:min(420px,100%);max-height:min(80vh,640px);overflow-y:auto;margin-top:56px}
+.ntfh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.ntfh h2{margin:0}
+.ni{padding:10px 4px;border-bottom:1px solid var(--line);display:grid;gap:2px}
+.ni.new{background:light-dark(#eef8d0,#1d2a12);border-radius:10px;padding-inline:10px}
+.ni small{color:var(--mute);font-size:13px}
+.ni.k-tuttu b{color:var(--win)}.ni.k-yatti b,.ni.k-red b{color:var(--lose)}
+.lg{display:grid;gap:6px}
+.lgi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px}
+.lgi small{color:var(--mute);font-size:13px;white-space:nowrap}
+.lgi .lgt{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.lgf{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.lgf button{min-height:36px;font-size:14px;border-radius:99px}
+.lgf button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lnk .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--lose);color:#fff;font-size:12px;line-height:20px;text-align:center}
+</style>
+<div class="ntf" id="ntf" role="dialog" aria-modal="true" aria-labelledby="ntfT" hidden>
+ <div class="panel"><div class="ntfh"><h2 id="ntfT">Bildirimler</h2><button type="button" id="ntfX">Kapat</button></div><div id="ntfL"></div></div>
 </div>
 
 <section class="wrap hist apv">
@@ -459,7 +481,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFirestore,doc as fsDoc,collection as fsCol,setDoc,deleteDoc,onSnapshot,query,orderBy,limit,where,getDocs,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {firebaseConfig,readerUrl} from './firebase-config.js';
 const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fbDb=getFirestore(fbApp);
@@ -666,6 +688,35 @@ $('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  else if(t.dataset.prf){proofFor=t.dataset.prf;$('#prfIn').click()}
  else if(t.dataset.ed){const c=coupons.find(x=>x.id===t.dataset.ed);if(!c||eState(c)!=='acik')return;editing=c.id;$('#fD').value=c.date;$('#fS').value=nf.format(c.stake);$('#fN').value=c.note||'';$('#rows').innerHTML='';c.matches.forEach(m=>addRow({...m,s:'B'}));$('#fT').textContent='Kuponu düzenle';$('#fGo').textContent='Değişiklikleri kaydet';openForm();calc();watchFx();$('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(t.dataset.del){const c=coupons.find(x=>x.id===t.dataset.del);if(!c||eState(c)!=='acik')return;dialog('Kupon silinsin mi?','<p>'+fdate(c.date)+' tarihli, '+tl(c.stake)+' bahisli kupon silinecek. Bakiye buna göre yeniden hesaplanır.</p>','Sil',true,()=>{coupons=coupons.filter(x=>x.id!==c.id);if(editing===c.id)resetForm();delCoupon(c.id);render();return true})}});
+/* ---- işlem kaydı, bildirimler, şifre ---- */
+let notifs=[],logRows=null,logF='all',logSub=false;
+const uName=(uid,fb)=>{const lr=lbRows.find(x=>x.id===uid);return lr&&lr.name?lr.name:String(fb||'Üye')};
+const cSum=c=>fdate(String(c.date||''))+' · '+((c.matches||[]).length>1?(c.matches||[]).length+' maçlı':'tek maç')+' · '+tl(Number(c.stake)||0)+' bahis';
+async function modAct(act,text,detail,toUid,ntext,kind){
+ try{await setDoc(fsDoc(fbDb,'log',rid('l-')),{act,text:String(text).slice(0,200),detail:String(detail||'').slice(0,200),by:myName(),byUid:myUid,target:toUid||'',at:serverTimestamp()})}catch(e){}
+ if(toUid&&ntext&&toUid!==myUid){try{await setDoc(fsDoc(fbDb,'notif',rid('n-')),{to:toUid,kind:kind||'',text:String(ntext).slice(0,200),by:myName(),read:false,at:serverTimestamp()})}catch(e){}}}
+function openNtf(){$('#ntf').hidden=false;renderNtf();$('#ntfX').focus();const un=notifs.filter(x=>!x.read);for(const x of un)setDoc(fsDoc(fbDb,'notif',x.id),{read:true},{merge:true}).catch(()=>{})}
+function closeNtf(){$('#ntf').hidden=true;notifs=notifs.map(x=>({...x,read:true}));renderHello()}
+function renderNtf(){const L=$('#ntfL');const list=notifs.slice().sort((a,b)=>tMs(b.at)-tMs(a.at)).slice(0,50);
+ L.innerHTML=list.length?list.map(x=>'<div class="ni k-'+esc(x.kind||'')+(x.read?'':' new')+'"><b>'+esc(x.text)+'</b><small>'+(x.by?esc(x.by)+' · ':'')+relT(tMs(x.at)||Date.now())+'</small></div>').join(''):'<p class="fine">Henüz bildirim yok. Kuponun sonuçlandığında, para talebin onaylandığında ya da moderatör kanıt istediğinde burada görünür.</p>'}
+$('#ntfX').onclick=closeNtf;$('#ntf').addEventListener('click',e=>{if(e.target.id==='ntf')closeNtf()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ntf').hidden)closeNtf()});
+function subLog(){if(logSub)return;logSub=true;onSnapshot(query(fsCol(fbDb,'log'),orderBy('at','desc'),limit(300)),s=>{logRows=s.docs.map(d=>({id:d.id,...d.data()}));renderAdm()},e=>{logRows=[];renderAdm()})}
+const LOGF=[['all','Tümü'],['sonuc','Kupon sonuçları'],['kanit','Kanıt istekleri'],['para','Para talepleri'],['uye','Üyelik ve yetkiler'],['sil','Silme']];
+const logGroup=a=>a==='sonuc'?'sonuc':a==='kanit'?'kanit':(a==='wonay'||a==='wred')?'para':(a==='sil'||a==='sifirla')?'sil':'uye';
+function renderLog(){subLog();const L=$('#mL');if(logRows===null){L.innerHTML='<p class="fine">Yükleniyor…</p>';return}
+ const list=logRows.filter(r=>logF==='all'||logGroup(r.act)===logF).sort((a,b)=>(tMs(b.at)||Date.now())-(tMs(a.at)||Date.now()));
+ L.innerHTML='<div class="lgf">'+LOGF.map(([k,l])=>'<button type="button" data-lf="'+k+'" aria-pressed="'+(logF===k)+'">'+l+'</button>').join('')+'</div>'+
+  (list.length?'<div class="lg">'+list.map(r=>{const t=tMs(r.at);const dt=t?new Date(t):null;return '<div class="lgi"><span><b>'+esc(r.by||'?')+'</b> · '+esc(r.text)+'</span><small>'+(dt?dt.toLocaleDateString('tr-TR')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0'):'')+'</small>'+(r.detail?'<span class="lgt">'+esc(r.detail)+'</span>':'')+'</div>'}).join('')+'</div>':'<p class="fine">Kayıt yok. Moderatörlerin yaptığı işlemler burada tarihleriyle listelenir.</p>')}
+$('#mL').addEventListener('click',e=>{const b=e.target.closest('[data-lf]');if(!b)return;logF=b.dataset.lf;renderLog()});
+function changePw(){const u=fbAuth.currentUser;if(!u)return;
+ dialog('Şifre değiştir','<label for="pw0">Mevcut şifre</label><input id="pw0" type="password" autocomplete="current-password"><div style="height:10px"></div><label for="pw1">Yeni şifre (en az 6 karakter)</label><input id="pw1" type="password" autocomplete="new-password"><div style="height:10px"></div><label for="pw2">Yeni şifre (tekrar)</label><input id="pw2" type="password" autocomplete="new-password">','Şifreyi değiştir',false,()=>{
+  const a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value,E=$('#dErr');
+  if(!a){E.textContent='Mevcut şifreni yaz.';return false}if(b.length<6){E.textContent='Yeni şifre en az 6 karakter olmalı.';return false}if(b!==c){E.textContent='Yeni şifreler aynı değil.';return false}if(a===b){E.textContent='Yeni şifre eskisiyle aynı olamaz.';return false}
+  $('#dOk').disabled=true;E.textContent='Değiştiriliyor…';
+  reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,a)).then(()=>updatePassword(u,b)).then(()=>{$('#dOk').disabled=false;closeDlg();sync('Şifren değiştirildi.')}).catch(err=>{$('#dOk').disabled=false;const k=err&&err.code;E.textContent=(k==='auth/invalid-credential'||k==='auth/wrong-password')?'Mevcut şifre hatalı.':k==='auth/too-many-requests'?'Çok fazla deneme. Biraz bekle.':k==='auth/weak-password'?'Yeni şifre çok zayıf.':'Şifre değiştirilemedi, tekrar dene.'});
+  return false})}
+
 /* ---- yönetici: kendi hesabını sıfırla ---- */
 function renderRst(){const el=$('#rstW');el.innerHTML=isAdmin()?'<p class="fine" style="margin-top:16px">Yönetici aracı: kendi kuponlarını ve cüzdan kayıtlarını sıfırla (seçtiğin kayıtlar kalır).</p><button type="button" id="rstBtn" style="color:var(--lose);border-color:var(--lose)">Hesabımı sıfırla</button>':''}
 $('#rstW').addEventListener('click',e=>{if(!e.target.closest('#rstBtn')||!isAdmin())return;
@@ -679,7 +730,7 @@ $('#rstW').addEventListener('click',e=>{if(!e.target.closest('#rstBtn')||!isAdmi
     for(const r of delW)await deleteDoc(fsDoc(fbDb,'wreq',r.id));
     for(const o of delOld)await deleteDoc(fsDoc(fbDb,'users',myUid,'items',o.id));
     moves=keepMoves;metaMigrated=true;await setDoc(fsDoc(fbDb,'users',myUid,'items','meta'),{moves:keepMoves,migrated:true});
-    sync('Hesabın sıfırlandı: '+delC.length+' kupon ve '+(delW.length)+' talep silindi.')}catch(err){sync('Sıfırlama yarıda kaldı ('+(err&&err.code||'hata')+'). Tekrar dene.')}})();
+    sync('Hesabın sıfırlandı: '+delC.length+' kupon ve '+(delW.length)+' talep silindi.');modAct('sifirla','Kendi hesabını sıfırladı',delC.length+' kupon, '+delW.length+' talep silindi')}catch(err){sync('Sıfırlama yarıda kaldı ('+(err&&err.code||'hata')+'). Tekrar dene.')}})();
   return true})});
 $('#hist').addEventListener('click',e=>{const t=e.target.closest('[data-wcan]');if(!t)return;const r=wreqs.find(x=>x.id===t.dataset.wcan);if(!r||r.state!=='bekliyor')return;dialog('Talep iptal edilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+' talebin ('+tl(wAmt(r))+') iptal edilecek.</p>','İptal et',true,()=>{wreqs=wreqs.filter(x=>x.id!==r.id);render();deleteDoc(fsDoc(fbDb,'wreq',r.id)).catch(()=>sync('Talep iptal edilemedi.'));return true})});
 
@@ -698,7 +749,7 @@ $('#prfIn').addEventListener('change',async()=>{const fs=[...$('#prfIn').files].
 /* ---- diyalog ---- */
 let dOk=null;
 function dialog(t,body,ok,red,fn){$('#dT').textContent=t;$('#dB').innerHTML=body;$('#dErr').textContent='';$('#dOk').textContent=ok;$('#dOk').classList.toggle('red',!!red);dOk=fn;$('#dlg').classList.add('on');const i=$('#dB input');(i||$('#dOk')).focus()}
-const closeD=()=>{$('#dlg').classList.remove('on');dOk=null};
+const closeD=()=>{$('#dlg').classList.remove('on');dOk=null};const closeDlg=closeD;
 $('#dNo').onclick=closeD;$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeD()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))closeD();if(e.key==='Enter'&&e.target.closest('#dB'))$('#dOk').click()});
 $('#dOk').onclick=()=>{if(dOk&&dOk()!==false)closeD()};
@@ -726,8 +777,9 @@ const isMod=()=>isAdmin()||!!(roles[myUid]&&roles[myUid].mod);
 const isApproved=()=>isMod()||!!(roles[myUid]&&roles[myUid].approved);
 function applyRole(){document.body.classList.toggle('ok',isApproved());$('#pendN').hidden=!rolesReady||isApproved();if(readerUrl)$('#phBtn').hidden=!isApproved();renderHello()}
 function renderHello(){const el=$('#hello');const n=myName();if(mode!=='db'||!n){el.innerHTML='';return}
- el.innerHTML='Merhaba, <b>'+esc(n)+'</b>'+(isMod()?'<button type="button" class="lnk" id="admBtn">Moderatör paneli'+((modQueue().length+modWPending().length)?' ('+(modQueue().length+modWPending().length)+')':'')+'</button>':'')+'<button type="button" class="lnk" id="logout">Çıkış yap</button>'}
-$('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload());if(e.target.closest('#admBtn'))openAdm()});
+ const un=notifs.filter(x=>!x.read).length;
+ el.innerHTML='Merhaba, <b>'+esc(n)+'</b><button type="button" class="lnk" id="ntfBtn">Bildirimler'+(un?'<span class="cnt">'+un+'</span>':'')+'</button>'+(isMod()?'<button type="button" class="lnk" id="admBtn">Moderatör paneli'+((modQueue().length+modWPending().length)?' ('+(modQueue().length+modWPending().length)+')':'')+'</button>':'')+'<button type="button" class="lnk" id="pwBtn">Şifre değiştir</button><button type="button" class="lnk" id="logout">Çıkış yap</button>'}
+$('#hello').addEventListener('click',e=>{if(e.target.closest('#logout'))signOut(fbAuth).then(()=>location.reload());if(e.target.closest('#admBtn'))openAdm();if(e.target.closest('#ntfBtn'))openNtf();if(e.target.closest('#pwBtn'))changePw()});
 /* ---- yönetim paneli ---- */
 const ADMINS=['alperakbyrk'];
 let lastAdm='',admRows={},admSub=false;
@@ -749,8 +801,8 @@ function modQueue(){return isMod()?modRows.filter(c=>eState(c)==='iletildi').sor
 function relT(t){const m=Math.floor((Date.now()-t)/60000);if(m<1)return'az önce';if(m<60)return m+' dk önce';const hh=Math.floor(m/60);if(hh<24)return hh+' saat önce';return Math.floor(hh/24)+' gün önce'}
 function modWPending(){return isMod()?modW.filter(r=>r.state==='bekliyor').sort((a,b)=>cMs(a)-cMs(b)):[]}
 let wImgView={};
-function renderAdm(){if($('#adm').hidden||!isMod())return;const qn=modQueue().length,wn=modWPending().length;$('#mQn').textContent=qn?'('+qn+')':'';$('#mWn').textContent=wn?'('+wn+')':'';$('#mQ').hidden=mTab!=='q';$('#mW').hidden=mTab!=='w';$('#mU').hidden=mTab!=='u';
- if(mTab==='q')renderQueue();else if(mTab==='w')renderWReq();else renderUsers()}
+function renderAdm(){if($('#adm').hidden||!isMod())return;const qn=modQueue().length,wn=modWPending().length;$('#mQn').textContent=qn?'('+qn+')':'';$('#mWn').textContent=wn?'('+wn+')':'';$('#mQ').hidden=mTab!=='q';$('#mW').hidden=mTab!=='w';$('#mU').hidden=mTab!=='u';$('#mL').hidden=mTab!=='l';
+ if(mTab==='q')renderQueue();else if(mTab==='w')renderWReq();else if(mTab==='l')renderLog();else renderUsers()}
 function renderWReq(){const W2=$('#mW'),list=modWPending();const nm=r=>{const lr=lbRows.find(x=>x.id===r.uid);return lr&&lr.name?lr.name:String(r.name||'Üye')};
  const done=modW.filter(r=>r.state!=='bekliyor').sort((a,b)=>tMs(b.decidedAt)-tMs(a.decidedAt)).slice(0,15);
  W2.innerHTML=(list.length?'<div class="wq">'+list.map(r=>{const bal=admRows[r.uid]&&admRows[r.uid].bal!=null?Number(admRows[r.uid].bal):null;const iv=wImgView[r.id];
@@ -766,7 +818,7 @@ $('#mW').addEventListener('click',async e=>{const b=e.target.closest('button');i
  const ok=!!b.dataset.wok;
  dialog(ok?'Talep onaylansın mı?':'Talep reddedilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+': <b>'+tl(wAmt(r))+'</b>. '+(ok?(r.type==='yatir'?'Tutar kullanıcının bakiyesine eklenecek.':'Tutar kullanıcının bakiyesinden düşülecek.'):'Bakiyede değişiklik olmayacak.')+'</p>'+(ok?'':'<label for="wR">Sebep (isteğe bağlı)</label><input id="wR" maxlength="140" placeholder="örn. dekont görünmüyor">'),ok?'Onayla':'Reddet',!ok,()=>{
   const v={state:ok?'onay':'red',decidedBy:myName(),decidedAt:serverTimestamp()};if(!ok){const rs=$('#wR').value.trim().slice(0,140);if(rs)v.reason=rs}
-  modW=modW.map(x=>x.id===id?{...x,...v,decidedAt:Date.now()}:x);renderAdm();renderHello();setDoc(fsDoc(fbDb,'wreq',id),v,{merge:true}).catch(()=>sync('Karar kaydedilemedi.'));return true})});
+  modW=modW.map(x=>x.id===id?{...x,...v,decidedAt:Date.now()}:x);renderAdm();renderHello();const wt=(r.type==='yatir'?'Para yatırma':'Para çekme')+' '+tl(wAmt(r));setDoc(fsDoc(fbDb,'wreq',id),v,{merge:true}).then(()=>modAct(ok?'wonay':'wred',uName(r.uid,r.name)+' · '+wt+(ok?' onaylandı':' reddedildi'),v.reason?'Sebep: '+v.reason:'',r.uid,wt+' talebin '+(ok?'onaylandı.':'reddedildi.')+(v.reason?' Sebep: '+v.reason:''),ok?'onay':'red')).catch(()=>sync('Karar kaydedilemedi.'));return true})});
 function renderQueue(){const Q=$('#mQ'),list=modQueue();
  if(!list.length){Q.innerHTML='<p class="fine">İletilen kupon yok. Kuponlar kullanıcı iletince ya da her gece 03.00\'te otomatik olarak buraya düşer.</p>';return}
  Q.innerHTML='<div class="mq">'+list.map(c=>{const sel=modSel[c.id]||(modSel[c.id]=(c.matches||[]).map(m=>['W','L','I'].includes(m.s)?m.s:'B'));const ms=c.matches||[];
@@ -785,8 +837,8 @@ $('#mQ').addEventListener('click',async e=>{const b=e.target.closest('button');i
   dialog('Kupon sonuçlandırılsın mı?','<p>Sonuç: <b>'+LBL[res]+'</b>'+(res==='tuttu'?' · Ödeme '+tl(pay):'')+'. Sonuçlanan kupon herkese görünür ve sonradan değiştirilemez.</p>','Sonuçlandır',false,()=>{
    const v={matches:ms,state:'sonuc',status:res,payout:Math.round(pay*100)/100,odds:Math.round((res==='tuttu'?effOdds(tmp):totalOdds(tmp))*100)/100,settledAt:serverTimestamp(),resolvedBy:myName()};
    modRows=modRows.filter(x=>x.id!==c.id);delete modSel[c.id];renderAdm();renderHello();
-   setDoc(fsDoc(fbDb,'coupons',c.id),v,{merge:true}).catch(()=>sync('Sonuçlandırılamadı, tekrar dene.'));return true});return}
- if(b.dataset.ask){const c=modRows.find(x=>x.id===b.dataset.ask);if(!c)return;dialog('Kullanıcıdan kanıt iste','<p>Kullanıcı en fazla 2 fotoğraf ekleyebilecek.</p><label for="pNote">Not (isteğe bağlı)</label><input id="pNote" maxlength="140" placeholder="örn. kupon sonucunun ekran görüntüsü" value="'+esc(c.proofNote||'')+'">','Kanıt iste',false,()=>{setDoc(fsDoc(fbDb,'coupons',c.id),{proofReq:true,proofNote:$('#pNote').value.trim().slice(0,140)},{merge:true}).catch(()=>sync('İstek gönderilemedi.'));return true});return}
+   setDoc(fsDoc(fbDb,'coupons',c.id),v,{merge:true}).then(()=>modAct('sonuc',uName(c.uid,c.name)+' kuponunu sonuçlandırdı: '+LBL[res],cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),c.uid,'Kuponun sonuçlandı: '+LBL[res]+'. '+cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),res)).catch(()=>sync('Sonuçlandırılamadı, tekrar dene.'));return true});return}
+ if(b.dataset.ask){const c=modRows.find(x=>x.id===b.dataset.ask);if(!c)return;dialog('Kullanıcıdan kanıt iste','<p>Kullanıcı en fazla 2 fotoğraf ekleyebilecek.</p><label for="pNote">Not (isteğe bağlı)</label><input id="pNote" maxlength="140" placeholder="örn. kupon sonucunun ekran görüntüsü" value="'+esc(c.proofNote||'')+'">','Kanıt iste',false,()=>{const pn=$('#pNote').value.trim().slice(0,140);setDoc(fsDoc(fbDb,'coupons',c.id),{proofReq:true,proofNote:pn},{merge:true}).then(()=>modAct('kanit',uName(c.uid,c.name)+' kullanıcısından kanıt istedi',cSum(c)+(pn?' · not: '+pn:''),c.uid,'Moderatör kuponun için kanıt fotoğrafı istiyor. '+cSum(c)+(pn?' · '+pn:''),'kanit')).catch(()=>sync('İstek gönderilemedi.'));return true});return}
  if(b.dataset.see){const id=b.dataset.see;if(proofView[id]){delete proofView[id];renderQueue();return}proofView[id]='yukleniyor';renderQueue();
   try{const s=await getDoc(fsDoc(fbDb,'proofs',id));const d=s.exists()?s.data():null;proofView[id]=(d&&Array.isArray(d.imgs)?d.imgs:[]).filter(u=>typeof u==='string'&&u.startsWith('data:image/'))}catch(err){proofView[id]=[]}renderQueue()}});
 $('#mTab').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;mTab=b.dataset.t;for(const x of document.querySelectorAll('#mTab button'))x.setAttribute('aria-pressed',x===b);renderAdm()});
@@ -805,11 +857,12 @@ function renderUsers(){const t=today();const all=[...(settledRows||[]),...modRow
 $('#admT').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.adm){if(!isAdmin())return;const id=b.dataset.adm,cur=roles[id]||{},lr=lbRows.find(r=>r.id===id),name=lr&&lr.name?lr.name:(cur.name||'');if(cur.admin)return;
   dialog('Yönetici yapılsın mı?','<p><b>'+esc(name)+'</b> yönetici olacak: kullanıcıları onaylayabilir, moderatör ve yönetici atayabilir, sonuçlanan kuponları silebilir ve herkesin cüzdan toplamlarını görebilir.</p><p><b>Bu işlem siteden geri alınamaz.</b> Yöneticilikten almak sadece Firebase üzerinden elle yapılabilir.</p>','Yönetici yap',true,()=>{
-   const v={name,approved:true,mod:true,admin:true,by:myName(),at:Date.now()};roles={...roles,[id]:v};renderUsers();setDoc(fsDoc(fbDb,'roles',id),v).catch(()=>sync('Yönetici yapılamadı.'));return true});return}
+   const v={name,approved:true,mod:true,admin:true,by:myName(),at:Date.now()};roles={...roles,[id]:v};renderUsers();setDoc(fsDoc(fbDb,'roles',id),v).then(()=>modAct('admin',name+' yönetici yapıldı','',id,'Yönetici yapıldın.','rol')).catch(()=>sync('Yönetici yapılamadı.'));return true});return}
  const id=b.dataset.apv||b.dataset.mod;if(!id)return;if(b.dataset.mod&&!isAdmin())return;const cur=roles[id]||{},lr=lbRows.find(r=>r.id===id),name=lr&&lr.name?lr.name:(cur.name||'');if(cur.admin)return;
  const v={name,approved:b.dataset.apv?b.dataset.v==='1':!!cur.approved,mod:b.dataset.mod?b.dataset.v==='1':!!cur.mod,admin:false,by:myName(),at:Date.now()};
  if(v.mod)v.approved=true;
- roles={...roles,[id]:v};renderUsers();setDoc(fsDoc(fbDb,'roles',id),v).catch(()=>sync('Yetki değiştirilemedi.'))});
+ roles={...roles,[id]:v};renderUsers();const ch=b.dataset.mod?(v.mod?['mod',name+' moderatör yapıldı','Moderatör yapıldın. Artık moderatör panelini kullanabilirsin.']:['modal',name+' moderatörlükten alındı','Moderatörlük yetkin kaldırıldı.']):(v.approved?['onay',name+' onaylandı','Hesabın onaylandı. Artık kupon ekleyebilirsin.']:['onaykal',name+' kullanıcısının onayı kaldırıldı','Hesabının onayı kaldırıldı.']);
+ setDoc(fsDoc(fbDb,'roles',id),v).then(()=>modAct(ch[0],ch[1],'',id,ch[2],'rol')).catch(()=>sync('Yetki değiştirilemedi.'))});
 $('#admX').onclick=closeAdm;$('#admQ').addEventListener('input',renderAdm);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#adm').hidden)closeAdm()});
 setInterval(()=>{if(!$('#adm').hidden)renderAdm()},60000);
@@ -869,7 +922,7 @@ function renderFeed(){BADGES=computeBadges();const F=$('#feed');if(settledRows==
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.adel){if(!isAdmin())return;const c=(settledRows||[]).find(x=>x.id===b.dataset.adel);if(!c)return;const lr=lbRows.find(r=>r.id===c.uid),nm=lr&&lr.name?lr.name:String(c.name||'');
   dialog('Sonuçlanan kupon silinsin mi?','<p><b>'+esc(nm)+'</b> kullanıcısının '+fdate(String(c.date||''))+' tarihli, '+tl(Number(c.stake)||0)+' bahisli kuponu ('+LBL[c.status]+') kalıcı olarak silinecek. Sıralamadan ve kullanıcının cüzdanından da çıkar. Bu işlem geri alınamaz.</p>','Sil',true,()=>{
-   settledRows=settledRows.filter(x=>x.id!==c.id);renderFeed();renderLb();deleteDoc(fsDoc(fbDb,'coupons',c.id)).then(()=>sync('Kupon silindi.')).catch(()=>sync('Kupon silinemedi.'));return true});return}
+   settledRows=settledRows.filter(x=>x.id!==c.id);renderFeed();renderLb();deleteDoc(fsDoc(fbDb,'coupons',c.id)).then(()=>{sync('Kupon silindi.');modAct('sil',nm+' kullanıcısının sonuçlanan kuponunu sildi',cSum(c)+' · '+LBL[c.status],c.uid,'Sonuçlanan bir kuponun yönetici tarafından silindi. '+cSum(c),'sil')}).catch(()=>sync('Kupon silinemedi.'));return true});return}
  if(b.dataset.prof){openProf(b.dataset.prof);return}
  if(b.dataset.rx){const k=b.dataset.k,id=k+'__'+myUid,mine=rxRows.find(x=>x.item===k&&x.uid===myUid);if(!myName())return;
   if(mine&&mine.e===b.dataset.rx){rxRows=rxRows.filter(x=>x!==mine);renderFeed();fdb.doc('rx/'+id).delete().catch(()=>{})}
@@ -928,6 +981,7 @@ function start(u){if(started)return;started=true;$('#auth').hidden=true;$('#boot
  onSnapshot(fsCol(fbDb,'roles'),s=>{roles={};for(const d of s.docs)roles[d.id]=d.data()||{};rolesReady=true;applyRole();render();renderAdm();if(isMod()&&!modSub)subMod();migrate()},()=>{rolesReady=true;applyRole()});
  onSnapshot(query(cq,where('state','==','sonuc')),s=>{settledRows=s.docs.map(norm);renderFeed();renderLb();renderAdm()},()=>{settledRows=[];renderFeed();renderLb()});
  W.rows('rx',r=>{rxRows=r;renderFeed()},()=>{});
+ onSnapshot(query(fsCol(fbDb,'notif'),where('to','==',uid)),s=>{notifs=s.docs.map(d=>({id:d.id,...d.data()}));renderHello();if(!$('#ntf').hidden)renderNtf()},()=>{});
  onSnapshot(query(fsCol(fbDb,'wreq'),where('uid','==',uid)),s=>{wreqs=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{sync('Para talepleri okunamadı ('+(e&&e.code||'hata')+'). Firebase kuralları güncel olmayabilir.')});
  onSnapshot(query(cq,where('uid','==',uid)),s=>{coupons=s.docs.map(norm);if(!s.metadata.fromCache){snapOk=true;clearTimeout(tm);if(!s.metadata.hasPendingWrites)sync('Kayıtlar hesabında saklanıyor · tüm cihazlarında görünür')}render();calc();migrate()},()=>{clearTimeout(tm);sync('Kayıtlarla bağlantı koptu; sayfayı yenileyince tekrar bağlanır.')});
  col.onSnapshot(snap=>{let mv=null;oldCoupons=[];for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='meta'){mv=Array.isArray(v.moves)?v.moves:[];metaMigrated=!!v.migrated}else if(d.id.startsWith('k-')&&Array.isArray(v.matches))oldCoupons.push({...v,id:d.id})}
