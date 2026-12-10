@@ -248,6 +248,11 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
 .sf .num{font-size:20px}
 .sa{display:flex;gap:6px;padding:0 16px 14px}
 .sa button{min-height:38px;font-size:14px;flex:1;color:var(--mute)}
+.krow{display:grid;grid-auto-flow:column;grid-auto-columns:min(330px,86%);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0 10px;margin-bottom:18px;align-items:start}
+.krow .slip{scroll-snap-align:start;height:430px;display:flex;flex-direction:column}
+.krow .slip>.ms{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.krow .slip>.sf,.krow .slip>.sa,.krow .slip>.lock,.krow .slip>.sh,.krow .slip>.note,.krow .slip>.prq{flex:none}
+.krow .slip>.note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pgnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .pgnav button{min-height:40px}.pgnav button:disabled{opacity:.4;cursor:default}
 #pgInfo{font-size:18px;color:var(--mute)}
@@ -343,7 +348,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
  <div class="panel">
   <div class="lbh"><h2 id="fdT">Arkadaşların kuponları</h2><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
   <div class="feed" id="feed"><p class="fine">Yükleniyor…</p></div>
-  <p class="fine">Moderatörlerin sonuçlandırdığı kuponlar burada herkese görünür ve sonradan değiştirilemez. Bir isme tıklayınca o kişinin profili açılır.</p>
+  <p class="fine">Bugün ve dün oynanıp moderatörlerin sonuçlandırdığı kuponlar burada görünür; sonuçlanan kuponlar değiştirilemez. Daha eskileri için bir isme tıklayıp o kişinin profiline bakabilirsin.</p>
  </div>
 </section>
 
@@ -551,11 +556,10 @@ function render(){
  const list=coupons.filter(c=>(filter==='all'||status(c)===filter)&&(!q||(c.matches||[]).some(m=>(m.n+' '+m.p).toLocaleLowerCase('tr').includes(q))||(c.note||'').toLocaleLowerCase('tr').includes(q)))
   .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||cMs(b)-cMs(a));
  _ln=list.length; const byDay=new Map();for(const c of list){if(!byDay.has(c.date))byDay.set(c.date,[]);byDay.get(c.date).push(c)}
- const pages=[];for(let i=0;i<list.length;i+=PER)pages.push(list.slice(i,i+PER));
- const oc=$('#cols'),keep=oc?oc.scrollLeft:0;
- $('#list').innerHTML=list.length?(pages.length>1?'<div class="pgnav"><button type="button" id="pgPrev" aria-label="Önceki kuponlar">‹ Önceki</button><span id="pgInfo" class="num"></span><button type="button" id="pgNext" aria-label="Sonraki kuponlar">Sonraki ›</button></div>':'')+'<div class="cols" id="cols" tabindex="0" aria-label="Kuponlar">'+pages.map((pg,pi)=>{let prev=null;return '<div class="col">'+pg.map(c=>{const hd=c.date!==prev?dayHead(c.date,byDay.get(c.date),pi>0&&prev===null&&pages[pi-1][pages[pi-1].length-1].date===c.date):'';prev=c.date;return hd+slip(c)}).join('')+'</div>'}).join('')+'</div>':'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
+ const keep={};for(const r of document.querySelectorAll('#list .krow'))keep[r.dataset.d]=r.scrollLeft;
+ $('#list').innerHTML=list.length?[...byDay.entries()].map(([d,cs])=>dayHead(d,cs,false)+'<div class="krow" data-d="'+esc(d)+'" tabindex="0" aria-label="'+esc(fdate(d))+' kuponları">'+cs.map(slip).join('')+'</div>').join(''):'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
  renderHist();renderSum();renderWPend();renderRst();pushLb();pushAdm();
- const nc=$('#cols');if(nc){nc.scrollLeft=keep;pgUpdate()}
+ for(const r of document.querySelectorAll('#list .krow'))if(keep[r.dataset.d])r.scrollLeft=keep[r.dataset.d];
 }
 const PER=5;
 $('#kBtn').onclick=()=>{const b=$('#kBody'),o=b.hidden;b.hidden=!o;$('#kBtn').setAttribute('aria-expanded',o);$('#kBtn .kar').textContent=o?'Kapat':'Aç';if(o)pgUpdate()};
@@ -927,9 +931,10 @@ function cardHtml(r,opts){const ms=Array.isArray(r.matches)?r.matches:[],st=Numb
  return '<article class="fc '+s+'">'+head+body+foot+rx+del+'</article>'}
 let feedItems=[];
 function renderFeed(){BADGES=computeBadges();const F=$('#feed');if(settledRows===null){F.innerHTML='<p class="fine">Yükleniyor…</p>';return}
- feedItems=settledRows.filter(r=>['tuttu','yatti','iade'].includes(r.status)&&Array.isArray(r.matches)).map(r=>({...r,key:r.id,t:tMs(r.settledAt)||Date.now()})).sort((a,c)=>c.t-a.t);
+ const yd=new Date();yd.setDate(yd.getDate()-1);const dOk=new Set([today(),ymd(yd)]);
+ feedItems=settledRows.filter(r=>['tuttu','yatti','iade'].includes(r.status)&&Array.isArray(r.matches)&&dOk.has(String(r.date||''))).map(r=>({...r,key:r.id,t:tMs(r.settledAt)||Date.now()})).sort((a,c)=>c.t-a.t);
  const rows=feedItems.filter(r=>fdF==='all'||r.status===fdF).slice(0,60);const sl=F.scrollLeft;
- if(!rows.length){F.innerHTML='<p class="fine">'+(feedItems.length?'Bu filtrede kupon yok.':'Henüz sonuçlanan kupon yok.')+'</p>';return}
+ if(!rows.length){F.innerHTML='<p class="fine">'+(feedItems.length?'Bu filtrede kupon yok.':'Bugün ve dün oynanıp sonuçlanan kupon yok.')+'</p>';return}
  F.innerHTML=rows.map(r=>cardHtml(r)).join('');F.scrollLeft=sl}
 $('#feed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.adel){if(!isAdmin())return;const c=(settledRows||[]).find(x=>x.id===b.dataset.adel);if(!c)return;const lr=lbRows.find(r=>r.id===c.uid),nm=lr&&lr.name?lr.name:String(c.name||'');
