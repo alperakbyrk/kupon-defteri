@@ -99,10 +99,11 @@ export default {
     }
 
     const prompt = 'Bu fotoğraf bir spor bahis kuponu (iddaa, Nesine, Bilyoner, Misli vb. olabilir). Kupondaki bilgileri oku ve YALNIZCA şu biçimde bir JSON nesnesi döndür:\n' +
-      '{"date":"YYYY-MM-DD" ya da null,"stake":sayı ya da null,"total":sayı ya da null,"matches":[{"n":"Ev Sahibi - Deplasman","p":"tahmin","o":1.85}]}\n' +
+      '{"date":"YYYY-MM-DD" ya da null,"stake":sayı ya da null,"total":sayı ya da null,"matches":[{"n":"Ev Sahibi - Deplasman","p":"tahmin","o":1.85,"lg":"lig"}]}\n' +
       'Kurallar: stake = kupon için ödenen toplam tutar (TL). total = kupondaki toplam oran. o = o maçın oranı, ondalık sayı (1,85 ise 1.85). ' +
       'n = takımlar "Ev Sahibi - Deplasman" biçiminde. p = bahis türü ve seçim, kısa (örn. "MS 1", "MS X", "KG Var", "2,5 Üst", "İY 2", "Çifte Şans 1-X"). ' +
       'date = kuponun oynandığı ya da maçların oynandığı tarih; görünmüyorsa null. Okuyamadığın alanı null bırak, asla uydurma. ' +
+      'lg = maçın ligi; kuponda yazıyorsa onu, yazmıyorsa takımlara göre bildiğin ligi şu listeden AYNEN seç: Süper Lig, 1. Lig, Türkiye Kupası, Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi, Premier Lig, La Liga, Serie A, Bundesliga, Ligue 1, Diğer. Emin değilsen "Diğer" yaz. ' +
       'Fotoğraf bir bahis kuponu değilse {"matches":[]} döndür. Bugünün tarihi: ' + istDate() + '.';
 
     let r;
