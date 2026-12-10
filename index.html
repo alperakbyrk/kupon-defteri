@@ -401,6 +401,12 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .mqa .go{background:var(--pitch);color:#fff;border:0}.mqa .go:disabled{opacity:.45}
 .mqp{padding:0 14px 12px;display:grid;gap:8px}.mqp img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .mqn{padding:0 14px 10px;font-size:14px;color:var(--wait)}
+.bulk{background:var(--card);border:2px solid var(--pitch2);border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.bulk summary{cursor:pointer;font:700 20px/1.2 "Barlow Condensed",sans-serif;min-height:32px}.bulk summary small{font:400 14px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.bg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px;margin:8px 0 12px}
+.bgi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
+.bgt b{font-weight:600}.bgt small{display:block;color:var(--mute);font-size:13px}
+.bgo{width:100%;background:var(--pitch);color:#fff;border:0}.bgo:disabled{opacity:.45}
 .hv{margin:0 14px 12px;display:grid;gap:8px}
 .hvi{border:1px dashed var(--wait);border-radius:10px;padding:8px 10px;font-size:14px;background:light-dark(#fffaf0,#221d0e)}
 .hvh{font-weight:700;color:var(--wait);margin-bottom:2px}.hvs{margin-bottom:4px}.hvm{padding:2px 0}
@@ -855,9 +861,26 @@ $('#mW').addEventListener('click',async e=>{const b=e.target.closest('button');i
  dialog(ok?'Talep onaylansın mı?':'Talep reddedilsin mi?','<p>'+(r.type==='yatir'?'Para yatırma':'Para çekme')+': <b>'+tl(wAmt(r))+'</b>. '+(ok?(r.type==='yatir'?'Tutar kullanıcının bakiyesine eklenecek.':'Tutar kullanıcının bakiyesinden düşülecek.'):'Bakiyede değişiklik olmayacak.')+'</p>'+(ok?'':'<label for="wR">Sebep (isteğe bağlı)</label><input id="wR" maxlength="140" placeholder="örn. dekont görünmüyor">'),ok?'Onayla':'Reddet',!ok,()=>{
   const v={state:ok?'onay':'red',decidedBy:myName(),decidedAt:serverTimestamp()};if(!ok){const rs=$('#wR').value.trim().slice(0,140);if(rs)v.reason=rs}
   modW=modW.map(x=>x.id===id?{...x,...v,decidedAt:Date.now()}:x);renderAdm();renderHello();const wt=(r.type==='yatir'?'Para yatırma':'Para çekme')+' '+tl(wAmt(r));setDoc(fsDoc(fbDb,'wreq',id),v,{merge:true}).then(()=>modAct(ok?'wonay':'wred',uName(r.uid,r.name)+' · '+wt+(ok?' onaylandı':' reddedildi'),v.reason?'Sebep: '+v.reason:'',r.uid,wt+' talebin '+(ok?'onaylandı.':'reddedildi.')+(v.reason?' Sebep: '+v.reason:''),ok?'onay':'red')).catch(()=>sync('Karar kaydedilemedi.'));return true})});
-function renderQueue(){const Q=$('#mQ'),list=modQueue();
+function settleCalc(c){const ms=(c.matches||[]).map((m,i)=>({...m,s:(modSel[c.id]||[])[i]||'B'}));const res=resOf(ms);if(!res)return null;const tmp={...c,matches:ms};
+ const pay=res==='tuttu'?(Number(c.stake)||0)*effOdds(tmp):res==='iade'?(Number(c.stake)||0):0;return{ms,res,pay,tmp}}
+function doSettle(c){const s=settleCalc(c);if(!s)return Promise.resolve();const{ms,res,pay,tmp}=s;
+ const v={matches:ms,state:'sonuc',status:res,payout:Math.round(pay*100)/100,odds:Math.round((res==='tuttu'?effOdds(tmp):totalOdds(tmp))*100)/100,settledAt:serverTimestamp(),resolvedBy:myName()};
+ modRows=modRows.filter(x=>x.id!==c.id);delete modSel[c.id];
+ return setDoc(fsDoc(fbDb,'coupons',c.id),v,{merge:true}).then(()=>modAct('sonuc',uName(c.uid,c.name)+' kuponunu sonuçlandırdı: '+LBL[res],cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),c.uid,'Kuponun sonuçlandı: '+LBL[res]+'. '+cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),res)).catch(()=>sync('Bir kupon sonuçlandırılamadı, tekrar dene.'))}
+const pickKey=(n,p)=>normT(n)+'|'+String(p||'').toLocaleLowerCase('tr').replace(/\s+/g,'').replace(',','.');
+let bulkOpen=true;
+function bulkHtml(list){const g=new Map();
+ for(const c of list)(c.matches||[]).forEach((m,i)=>{const k=pickKey(m.n,m.p);if(!g.has(k))g.set(k,{n:m.n,p:m.p,lg:m.lg,refs:[]});g.get(k).refs.push([c.id,i])});
+ const groups=[...g.entries()].sort((a,b)=>b[1].refs.length-a[1].refs.length||String(a[1].n).localeCompare(String(b[1].n),'tr'));
+ const ready=list.filter(c=>settleCalc(c)),cnt={tuttu:0,yatti:0,iade:0};for(const c of ready)cnt[settleCalc(c).res]++;
+ return '<details class="bulk"'+(bulkOpen?' open':'')+'><summary>Toplu sonuçlandırma <small>'+groups.length+' farklı seçim · '+list.length+' kupon</small></summary>'+
+  '<p class="fine">Aynı maç ve aynı tahmin tek satırda. Bir kez işaretle, o seçimi içeren bütün kuponlara uygulanır.</p>'+
+  '<div class="bg">'+groups.map(([k,o])=>{const vals=new Set(o.refs.map(([id,i])=>(modSel[id]||[])[i]||'B'));const cur=vals.size===1?[...vals][0]:'mix';
+   return '<div class="bgi"><div class="bgt"><b>'+esc(o.n)+'</b><small>'+esc(o.p||'—')+(o.lg?' · '+esc(o.lg):'')+' · '+o.refs.length+' kupon'+(cur==='mix'?' · farklı işaretli':'')+'</small></div><div class="seg">'+[['W','w','Kazandı'],['L','l','Kaybetti'],['I','i','İptal']].map(([v,cl,l])=>'<button type="button" class="'+cl+'" data-bk="'+esc(k)+'" data-v="'+v+'" aria-pressed="'+(cur===v)+'">'+l+'</button>').join('')+'</div></div>'}).join('')+'</div>'+
+  '<button type="button" class="go bgo" id="bulkGo"'+(ready.length?'':' disabled')+'>'+(ready.length?'Hazır '+ready.length+' kuponu sonuçlandır ('+[cnt.tuttu?cnt.tuttu+' tuttu':'',cnt.yatti?cnt.yatti+' yattı':'',cnt.iade?cnt.iade+' iade':''].filter(Boolean).join(', ')+')':'Sonuçlandırmaya hazır kupon yok')+'</button></details>'}
+function renderQueue(){const Q=$('#mQ'),list=modQueue();for(const c of list)if(!modSel[c.id])modSel[c.id]=(c.matches||[]).map(m=>['W','L','I'].includes(m.s)?m.s:'B');
  if(!list.length){Q.innerHTML='<p class="fine">İletilen kupon yok. Kuponlar kullanıcı iletince ya da her gece 03.00\'te otomatik olarak buraya düşer.</p>';return}
- Q.innerHTML='<div class="mq">'+list.map(c=>{const sel=modSel[c.id]||(modSel[c.id]=(c.matches||[]).map(m=>['W','L','I'].includes(m.s)?m.s:'B'));const ms=c.matches||[];
+ Q.innerHTML=(list.length>1?bulkHtml(list):'')+'<div class="mq">'+list.map(c=>{const sel=modSel[c.id]||(modSel[c.id]=(c.matches||[]).map(m=>['W','L','I'].includes(m.s)?m.s:'B'));const ms=c.matches||[];
   const tmp={...c,matches:ms.map((m,i)=>({...m,s:sel[i]}))},res=resOf(tmp.matches);
   const lr=lbRows.find(r=>r.id===c.uid),nm=lr&&lr.name?lr.name:String(c.name||'Üye');
   return '<article class="mqc"><div class="mqh"><div><b>'+esc(nm)+'</b><small>'+fdate(String(c.date||''))+' · '+(ms.length>1?ms.length+' maçlı kombine':'Tek maç')+' · '+(c.state==='iletildi'?'kullanıcı iletti':'03.00\'te otomatik')+'</small></div>'+(c.proofReq?'<span class="tagx">Kanıt istendi'+(c.proofCount?' · '+c.proofCount+' foto geldi':'')+'</span>':'')+'</div>'+
@@ -868,14 +891,18 @@ function renderQueue(){const Q=$('#mQ'),list=modQueue();
   '<div class="mqf"><div><span>Bahis</span><b>'+tl(Number(c.stake)||0)+'</b></div><div><span>Oran</span><b>'+od(totalOdds(c))+'</b></div><div><span>Sonuç</span><b>'+(res?LBL[res]:'—')+'</b></div></div>'+
   (proofView[c.id]?'<div class="mqp">'+(proofView[c.id]==='yukleniyor'?'<p class="fine">Fotoğraflar yükleniyor…</p>':proofView[c.id].length?proofView[c.id].map(u=>'<img alt="Kanıt fotoğrafı" src="'+esc(u)+'">').join(''):'<p class="fine">Fotoğraf yok.</p>')+'</div>':'')+
   (res?'':'<div class="mqn">Sonuçlandırmak için her maçın sonucunu seç.</div>')+'<div class="mqa"><button type="button" class="go" data-settle="'+esc(c.id)+'"'+(res?'':' disabled')+'>Sonuçlandır</button><button type="button" data-ask="'+esc(c.id)+'">'+(c.proofReq?'Kanıt notunu değiştir':'Kanıt iste')+'</button>'+(c.history&&c.history.length?'<button type="button" data-hist="'+esc(c.id)+'">'+(histView[c.id]?'Önceki hali gizle':'Önceki hali gör')+'</button>':'')+(c.proofCount?'<button type="button" data-see="'+esc(c.id)+'">'+(proofView[c.id]?'Fotoğrafları gizle':'Fotoğrafları gör ('+c.proofCount+')')+'</button>':'')+'</div></article>'}).join('')+'</div>'}
+$('#mQ').addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('bulk'))bulkOpen=e.target.open},true);
 $('#mQ').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.bk){const k=b.dataset.bk,v=b.dataset.v;const list=modQueue();const refs=[];for(const c of list)(c.matches||[]).forEach((m,i)=>{if(pickKey(m.n,m.p)===k)refs.push([c.id,i])});
+  const allV=refs.every(([id,i])=>modSel[id][i]===v);for(const[id,i] of refs)modSel[id][i]=allV?'B':v;renderQueue();return}
+ if(b.id==='bulkGo'){const ready=modQueue().filter(c=>settleCalc(c));if(!ready.length)return;const cnt={tuttu:0,yatti:0,iade:0};let pay=0;for(const c of ready){const s=settleCalc(c);cnt[s.res]++;pay+=s.pay}
+  dialog(ready.length+' kupon sonuçlandırılsın mı?','<p>'+[cnt.tuttu?'<b>'+cnt.tuttu+'</b> tuttu':'',cnt.yatti?'<b>'+cnt.yatti+'</b> yattı':'',cnt.iade?'<b>'+cnt.iade+'</b> iade':''].filter(Boolean).join(', ')+(pay?' · toplam ödeme '+tl(pay):'')+'. Sonuçlanan kuponlar herkese görünür ve sonradan değiştirilemez.</p>','Hepsini sonuçlandır',false,()=>{
+   sync(ready.length+' kupon sonuçlandırılıyor…');Promise.all(ready.map(c=>doSettle(c))).then(()=>sync(ready.length+' kupon sonuçlandırıldı.'));renderAdm();renderHello();return true});return}
  if(b.dataset.ms){const s=modSel[b.dataset.ms];if(!s)return;const i=+b.dataset.i;s[i]=s[i]===b.dataset.v?'B':b.dataset.v;renderQueue();return}
  if(b.dataset.settle){const c=modRows.find(x=>x.id===b.dataset.settle);if(!c)return;const ms=(c.matches||[]).map((m,i)=>({...m,s:modSel[c.id][i]}));const res=resOf(ms);if(!res)return;const tmp={...c,matches:ms};
   const pay=res==='tuttu'?(Number(c.stake)||0)*effOdds(tmp):res==='iade'?(Number(c.stake)||0):0;
   dialog('Kupon sonuçlandırılsın mı?','<p>Sonuç: <b>'+LBL[res]+'</b>'+(res==='tuttu'?' · Ödeme '+tl(pay):'')+'. Sonuçlanan kupon herkese görünür ve sonradan değiştirilemez.</p>','Sonuçlandır',false,()=>{
-   const v={matches:ms,state:'sonuc',status:res,payout:Math.round(pay*100)/100,odds:Math.round((res==='tuttu'?effOdds(tmp):totalOdds(tmp))*100)/100,settledAt:serverTimestamp(),resolvedBy:myName()};
-   modRows=modRows.filter(x=>x.id!==c.id);delete modSel[c.id];renderAdm();renderHello();
-   setDoc(fsDoc(fbDb,'coupons',c.id),v,{merge:true}).then(()=>modAct('sonuc',uName(c.uid,c.name)+' kuponunu sonuçlandırdı: '+LBL[res],cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),c.uid,'Kuponun sonuçlandı: '+LBL[res]+'. '+cSum(c)+(res==='tuttu'?' · ödeme '+tl(pay):''),res)).catch(()=>sync('Sonuçlandırılamadı, tekrar dene.'));return true});return}
+   doSettle(c);renderAdm();renderHello();return true});return}
  if(b.dataset.ask){const c=modRows.find(x=>x.id===b.dataset.ask);if(!c)return;dialog('Kullanıcıdan kanıt iste','<p>Kullanıcı en fazla 2 fotoğraf ekleyebilecek.</p><label for="pNote">Not (isteğe bağlı)</label><input id="pNote" maxlength="140" placeholder="örn. kupon sonucunun ekran görüntüsü" value="'+esc(c.proofNote||'')+'">','Kanıt iste',false,()=>{const pn=$('#pNote').value.trim().slice(0,140);setDoc(fsDoc(fbDb,'coupons',c.id),{proofReq:true,proofNote:pn},{merge:true}).then(()=>modAct('kanit',uName(c.uid,c.name)+' kullanıcısından kanıt istedi',cSum(c)+(pn?' · not: '+pn:''),c.uid,'Moderatör kuponun için kanıt fotoğrafı istiyor. '+cSum(c)+(pn?' · '+pn:''),'kanit')).catch(()=>sync('İstek gönderilemedi.'));return true});return}
  if(b.dataset.hist){const id=b.dataset.hist;histView[id]=!histView[id];renderQueue();return}
  if(b.dataset.see){const id=b.dataset.see;if(proofView[id]){delete proofView[id];renderQueue();return}proofView[id]='yukleniyor';renderQueue();
