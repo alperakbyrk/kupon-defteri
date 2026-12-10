@@ -1,0 +1,86 @@
+{
+ "date": "2026-12-11",
+ "updated": "2026-12-10T23:59:48+03:00",
+ "leagues": [
+  {
+   "name": "Süper Lig",
+   "matches": [
+    {
+     "t": "20:00",
+     "h": "Çorum FK",
+     "a": "Amedspor"
+    }
+   ]
+  },
+  {
+   "name": "1. Lig",
+   "matches": [
+    {
+     "t": "20:00",
+     "h": "Antalyaspor",
+     "a": "Manisa FK"
+    }
+   ]
+  },
+  {
+   "name": "La Liga",
+   "matches": [
+    {
+     "t": "23:00",
+     "h": "Elche",
+     "a": "Sevilla"
+    }
+   ]
+  },
+  {
+   "name": "Serie A",
+   "matches": [
+    {
+     "t": "22:45",
+     "h": "Udinese",
+     "a": "Frosinone"
+    }
+   ]
+  },
+  {
+   "name": "Bundesliga",
+   "matches": [
+    {
+     "t": "22:30",
+     "h": "Hamburg",
+     "a": "Schalke 04"
+    }
+   ]
+  },
+  {
+   "name": "Ligue 1",
+   "matches": [
+    {
+     "t": "22:45",
+     "h": "Auxerre",
+     "a": "Toulouse"
+    }
+   ]
+  },
+  {
+   "name": "Liga Portugal",
+   "matches": [
+    {
+     "t": "23:15",
+     "h": "Académico Viseu",
+     "a": "Arouca"
+    }
+   ]
+  },
+  {
+   "name": "Pro League",
+   "matches": [
+    {
+     "t": "22:45",
+     "h": "Genk",
+     "a": "OH Leuven"
+    }
+   ]
+  }
+ ]
+}
