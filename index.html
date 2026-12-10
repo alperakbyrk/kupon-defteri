@@ -99,16 +99,23 @@ body:not(.ok) .apv{display:none!important}
    <div class="sync" id="sync">Yükleniyor…</div>
   </div>
  </div>
-</header>
-<style>
-.ozet{padding:20px max(5vw,16px) 0}
-.ozet #sumL{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 28px}
-.ozet .sr:last-child{border-bottom:1px solid var(--line)}
-</style>
-<section class="wrap ozet apv"><div class="panel" aria-labelledby="sT">
+<div class="wrap hsum apv" aria-labelledby="sT">
   <div class="sumh"><h2 id="sT">Özet</h2><div class="tog" id="tog"><button type="button" data-p="gun" aria-pressed="true">Günlük</button><button type="button" data-p="hafta" aria-pressed="false">Haftalık</button></div></div>
   <div id="sumL"></div>
-</div></section>
+ </div>
+</header>
+<style>
+.hsum{margin-top:22px;position:relative;z-index:1;background:var(--pitch2);border-radius:14px;padding:14px 16px 6px}
+.hsum .sumh{margin-bottom:4px}.hsum h2{color:#fff;font-size:22px}
+.hsum .tog{border-color:rgba(255,255,255,.35)}.hsum .tog button{color:#fff}
+.hsum .tog button[aria-pressed=true]{background:#fff;color:var(--pitch)}
+#sumL{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:0 28px}
+.hsum .sr{border-bottom:1px solid rgba(255,255,255,.14)}.hsum .sr:last-child{border-bottom:1px solid rgba(255,255,255,.14)}
+.hsum .sr b,.hsum .srv .num{color:#fff}.hsum .sr span{color:#cfe6d8}
+.hsum .srv .pos{color:#9ff0bf}.hsum .srv .neg{color:#ffb4b4}
+.hsum .bar{background:rgba(255,255,255,.15)}.hsum .bar i.pos{background:#7fe0a6}.hsum .bar i.neg{background:#ff8f8f}.hsum .bar i.zero{background:var(--acc)}
+.hsum .fine,.hsum p{color:#cfe6d8}
+</style>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;padding:28px max(5vw,16px) 12px;align-items:start}
