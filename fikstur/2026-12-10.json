@@ -1,0 +1,196 @@
+{
+ "date": "2026-12-10",
+ "updated": "2026-12-09T23:59:56+03:00",
+ "leagues": [
+  {
+   "name": "Avrupa Ligi",
+   "matches": [
+    {
+     "t": "20:45",
+     "h": "Ararat-Armenia",
+     "a": "NEC Nijmegen"
+    },
+    {
+     "t": "20:45",
+     "h": "Anderlecht",
+     "a": "Hoffenheim"
+    },
+    {
+     "t": "20:45",
+     "h": "Marsilya",
+     "a": "Celta Vigo"
+    },
+    {
+     "t": "20:45",
+     "h": "Rennes",
+     "a": "Dinamo Zagreb"
+    },
+    {
+     "t": "20:45",
+     "h": "Jagiellonia Białystok",
+     "a": "Crystal Palace"
+    },
+    {
+     "t": "20:45",
+     "h": "Celje",
+     "a": "Olympiakos"
+    },
+    {
+     "t": "20:45",
+     "h": "Hapoel Beer Sheva",
+     "a": "Juventus"
+    },
+    {
+     "t": "20:45",
+     "h": "Omonia",
+     "a": "Celtic"
+    },
+    {
+     "t": "20:45",
+     "h": "AZ Alkmaar",
+     "a": "Sturm Graz"
+    },
+    {
+     "t": "23:00",
+     "h": "Real Sociedad",
+     "a": "Torreense"
+    },
+    {
+     "t": "23:00",
+     "h": "Lyon",
+     "a": "Union Saint-Gilloise"
+    },
+    {
+     "t": "23:00",
+     "h": "Salzburg",
+     "a": "Sparta Prag"
+    },
+    {
+     "t": "23:00",
+     "h": "Bayer Leverkusen",
+     "a": "Beşiktaş"
+    },
+    {
+     "t": "23:00",
+     "h": "Benfica",
+     "a": "OFI Girit"
+    },
+    {
+     "t": "23:00",
+     "h": "Levski Sofya",
+     "a": "Lillestrøm"
+    },
+    {
+     "t": "23:00",
+     "h": "Lech Poznań",
+     "a": "Ferencváros"
+    },
+    {
+     "t": "23:00",
+     "h": "Bournemouth",
+     "a": "Viktoria Plzeň"
+    },
+    {
+     "t": "23:00",
+     "h": "Milan",
+     "a": "Sunderland"
+    }
+   ]
+  },
+  {
+   "name": "Konferans Ligi",
+   "matches": [
+    {
+     "t": "18:30",
+     "h": "Kairat Almatı",
+     "a": "Universitatea Craiova"
+    },
+    {
+     "t": "20:45",
+     "h": "Kopenhag",
+     "a": "Lugano"
+    },
+    {
+     "t": "20:45",
+     "h": "Brann",
+     "a": "Braga"
+    },
+    {
+     "t": "20:45",
+     "h": "Lincoln Red Imps",
+     "a": "Midtjylland"
+    },
+    {
+     "t": "20:45",
+     "h": "Iberia 1999",
+     "a": "Kızılyıldız"
+    },
+    {
+     "t": "20:45",
+     "h": "KuPS",
+     "a": "CSKA Sofya"
+    },
+    {
+     "t": "20:45",
+     "h": "Freiburg",
+     "a": "Panathinaikos"
+    },
+    {
+     "t": "20:45",
+     "h": "Trabzonspor",
+     "a": "Jablonec"
+    },
+    {
+     "t": "20:45",
+     "h": "Getafe",
+     "a": "Inter Club d'Escaldes"
+    },
+    {
+     "t": "20:45",
+     "h": "Riga FC",
+     "a": "Atalanta"
+    },
+    {
+     "t": "23:00",
+     "h": "Brighton",
+     "a": "Monaco"
+    },
+    {
+     "t": "23:00",
+     "h": "Hearts",
+     "a": "Borac Banja Luka"
+    },
+    {
+     "t": "23:00",
+     "h": "Thun",
+     "a": "Gent"
+    },
+    {
+     "t": "23:00",
+     "h": "Sint-Truiden",
+     "a": "Ajax"
+    },
+    {
+     "t": "23:00",
+     "h": "AGF Aarhus",
+     "a": "Twente"
+    },
+    {
+     "t": "23:00",
+     "h": "Egnatia",
+     "a": "Kauno Žalgiris"
+    },
+    {
+     "t": "23:00",
+     "h": "Hajduk Split",
+     "a": "Nordsjælland"
+    },
+    {
+     "t": "23:00",
+     "h": "Mjällby",
+     "a": "Pafos"
+    }
+   ]
+  }
+ ]
+}

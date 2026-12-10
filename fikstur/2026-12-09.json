@@ -1,0 +1,56 @@
+{
+ "date": "2026-12-09",
+ "updated": "2026-12-09T00:05:00+03:00",
+ "leagues": [
+  {
+   "name": "Şampiyonlar Ligi",
+   "matches": [
+    {
+     "t": "20:45",
+     "h": "Real Betis",
+     "a": "Como"
+    },
+    {
+     "t": "20:45",
+     "h": "Slovan Bratislava",
+     "a": "Şahtar Donetsk"
+    },
+    {
+     "t": "23:00",
+     "h": "Liverpool",
+     "a": "Porto"
+    },
+    {
+     "t": "23:00",
+     "h": "Arsenal",
+     "a": "Real Madrid"
+    },
+    {
+     "t": "23:00",
+     "h": "Borussia Dortmund",
+     "a": "Inter"
+    },
+    {
+     "t": "23:00",
+     "h": "PSV",
+     "a": "Atletico Madrid"
+    },
+    {
+     "t": "23:00",
+     "h": "Stuttgart",
+     "a": "Lille"
+    },
+    {
+     "t": "23:00",
+     "h": "LASK",
+     "a": "Fenerbahçe"
+    },
+    {
+     "t": "23:00",
+     "h": "Lens",
+     "a": "Bodo/Glimt"
+    }
+   ]
+  }
+ ]
+}
