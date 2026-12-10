@@ -100,6 +100,15 @@ body:not(.ok) .apv{display:none!important}
   </div>
  </div>
 </header>
+<style>
+.ozet{padding:20px max(5vw,16px) 0}
+.ozet #sumL{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 28px}
+.ozet .sr:last-child{border-bottom:1px solid var(--line)}
+</style>
+<section class="wrap ozet apv"><div class="panel" aria-labelledby="sT">
+  <div class="sumh"><h2 id="sT">Özet</h2><div class="tog" id="tog"><button type="button" data-p="gun" aria-pressed="true">Günlük</button><button type="button" data-p="hafta" aria-pressed="false">Haftalık</button></div></div>
+  <div id="sumL"></div>
+</div></section>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;padding:28px max(5vw,16px) 12px;align-items:start}
@@ -190,10 +199,6 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
    <div class="fa"><button class="go" id="fGo">Kuponu kaydet</button><button type="button" id="fCancel">Vazgeç</button></div>
    <div class="err" id="fErr"></div>
   </form>
- </section>
- <section class="panel" aria-labelledby="sT">
-  <div class="sumh"><h2 id="sT">Özet</h2><div class="tog" id="tog"><button type="button" data-p="gun" aria-pressed="true">Günlük</button><button type="button" data-p="hafta" aria-pressed="false">Haftalık</button></div></div>
-  <div id="sumL"></div>
  </section>
  </div>
 
