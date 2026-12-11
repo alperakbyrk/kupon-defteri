@@ -63,6 +63,7 @@ input,select,textarea{min-height:44px;font-size:16px;border:1px solid var(--line
 
 <style>
 body:not(.ok) .apv{display:none!important}
+.wtot{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px;color:#cfe6d8}.wtot b{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:19px;font-weight:700;white-space:nowrap}
 .wpend{font-size:14px;color:#cfe6d8;margin-top:10px;min-height:0}.wpend b{color:#fff}
 .pendn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:12px 14px;margin:6px 0 4px;max-width:46ch;color:#fff}
 .top{background:var(--pitch);color:#fff;padding:clamp(22px,3.5vw,44px) max(5vw,16px) clamp(20px,3vw,36px);position:relative;overflow:hidden}
@@ -92,7 +93,7 @@ body:not(.ok) .apv{display:none!important}
    <div class="pendn" id="pendN" hidden>Hesabın moderatör onayı bekliyor. Onaylanınca kupon ekleyebileceksin; şimdilik sıralamayı ve sonuçlanan kuponları görebilirsin.</div>
    <div class="apv"><div class="bal-l">Cüzdan bakiyesi</div>
    <div class="bal num" id="bal">0,00 ₺</div>
-   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div><div class="wpend" id="wPend"></div></div>
+   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div><div class="wtot" id="wTot"></div><div class="wpend" id="wPend"></div></div>
   </div>
   <div>
    <div class="stats apv" id="stats"></div>
@@ -553,6 +554,8 @@ let wreqs=[],modW=[];
 const wAmt=r=>Number(r.amount)||0;
 function balance(){let b=0;for(const m of moves)b+=m.type==='yatir'?m.amount:-m.amount;for(const r of wreqs)if(r.state==='onay')b+=r.type==='yatir'?wAmt(r):-wAmt(r);for(const c of coupons)b+=payout(c)-c.stake;return b}
 function pendingOut(){return wreqs.filter(r=>r.state==='bekliyor'&&r.type==='cek').reduce((s,r)=>s+wAmt(r),0)}
+function walletTotals(){let dep=0,wd=0;for(const m of moves)m.type==='yatir'?dep+=m.amount:wd+=m.amount;for(const r of wreqs)if(r.state==='onay')r.type==='yatir'?dep+=wAmt(r):wd+=wAmt(r);return{dep,wd}}
+function renderWTot(){const t=walletTotals();$('#wTot').innerHTML='<span>Toplam yatırılan <b>'+tl(t.dep)+'</b></span><span>Toplam çekilen <b>'+tl(t.wd)+'</b></span>'}
 function renderWPend(){const p=wreqs.filter(r=>r.state==='bekliyor');const el=$('#wPend');if(!p.length){el.innerHTML='';return}
  const y=p.filter(r=>r.type==='yatir'),c=p.filter(r=>r.type==='cek');el.innerHTML='Moderatör onayı bekleyen: '+[y.length?'<b>'+tl(y.reduce((s,r)=>s+wAmt(r),0))+'</b> yatırma':'',c.length?'<b>'+tl(c.reduce((s,r)=>s+wAmt(r),0))+'</b> çekme':''].filter(Boolean).join(', ')}
 
@@ -577,7 +580,7 @@ function render(){
  _ln=list.length; const byDay=new Map();for(const c of list){if(!byDay.has(c.date))byDay.set(c.date,[]);byDay.get(c.date).push(c)}
  const keep={};for(const r of document.querySelectorAll('#list .krow'))keep[r.dataset.d]=r.scrollLeft;
  $('#list').innerHTML=list.length?[...byDay.entries()].map(([d,cs])=>dayHead(d,cs,false)+'<div class="krow" data-d="'+esc(d)+'" tabindex="0" aria-label="'+esc(fdate(d))+' kuponları">'+cs.map(slip).join('')+'</div>').join(''):'<div class="empty">'+(coupons.length?'Bu filtrede kupon yok.':'Henüz kupon yok. Soldaki formdan ilk kuponunu ekle; önce <b>Para yatır</b> ile cüzdana başlangıç bakiyesi girebilirsin.')+'</div>';
- renderHist();renderSum();renderWPend();renderRst();pushLb();pushAdm();
+ renderHist();renderSum();renderWTot();renderWPend();renderRst();pushLb();pushAdm();
  for(const r of document.querySelectorAll('#list .krow'))if(keep[r.dataset.d])r.scrollLeft=keep[r.dataset.d];
 }
 const PER=5;
