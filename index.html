@@ -63,7 +63,6 @@ input,select,textarea{min-height:44px;font-size:16px;border:1px solid var(--line
 
 <style>
 body:not(.ok) .apv{display:none!important}
-.wtot{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px;color:#cfe6d8}.wtot b{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:19px;font-weight:700;white-space:nowrap}
 .wpend{font-size:14px;color:#cfe6d8;margin-top:10px;min-height:0}.wpend b{color:#fff}
 .pendn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:12px 14px;margin:6px 0 4px;max-width:46ch;color:#fff}
 .top{background:var(--pitch);color:#fff;padding:clamp(22px,3.5vw,44px) max(5vw,16px) clamp(20px,3vw,36px);position:relative;overflow:hidden}
@@ -93,7 +92,7 @@ body:not(.ok) .apv{display:none!important}
    <div class="pendn" id="pendN" hidden>Hesabın moderatör onayı bekliyor. Onaylanınca kupon ekleyebileceksin; şimdilik sıralamayı ve sonuçlanan kuponları görebilirsin.</div>
    <div class="apv"><div class="bal-l">Cüzdan bakiyesi</div>
    <div class="bal num" id="bal">0,00 ₺</div>
-   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div><div class="wtot" id="wTot"></div><div class="wpend" id="wPend"></div></div>
+   <div class="wb"><button id="bDep">Para yatır</button><button class="ghost" id="bWd">Para çek</button></div><div class="wpend" id="wPend"></div></div>
   </div>
   <div>
    <div class="stats apv" id="stats"></div>
@@ -303,6 +302,10 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px;font-weig
 
 <style>
 .hist{padding:16px max(5vw,16px) 48px}
+.wtot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+.wtot>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.wtot span{display:block;font-size:14px;color:var(--mute)}.wtot b{font:700 26px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.wtot .pos{color:var(--win)}.wtot .neg{color:var(--lose)}
 details.panel summary{cursor:pointer;font:700 22px/1.2 "Barlow Condensed",sans-serif;min-height:32px}
 table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
@@ -485,6 +488,7 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 <section class="wrap hist apv">
  <details class="panel" id="histBox">
   <summary>Cüzdan hareketleri</summary>
+  <div class="wtot" id="wTot"></div>
   <div id="hist"></div>
   <div id="rstW"></div>
  </details>
@@ -555,7 +559,7 @@ const wAmt=r=>Number(r.amount)||0;
 function balance(){let b=0;for(const m of moves)b+=m.type==='yatir'?m.amount:-m.amount;for(const r of wreqs)if(r.state==='onay')b+=r.type==='yatir'?wAmt(r):-wAmt(r);for(const c of coupons)b+=payout(c)-c.stake;return b}
 function pendingOut(){return wreqs.filter(r=>r.state==='bekliyor'&&r.type==='cek').reduce((s,r)=>s+wAmt(r),0)}
 function walletTotals(){let dep=0,wd=0;for(const m of moves)m.type==='yatir'?dep+=m.amount:wd+=m.amount;for(const r of wreqs)if(r.state==='onay')r.type==='yatir'?dep+=wAmt(r):wd+=wAmt(r);return{dep,wd}}
-function renderWTot(){const t=walletTotals();$('#wTot').innerHTML='<span>Toplam yatırılan <b>'+tl(t.dep)+'</b></span><span>Toplam çekilen <b>'+tl(t.wd)+'</b></span>'}
+function renderWTot(){const t=walletTotals();$('#wTot').innerHTML='<div><span>Toplam yatırılan</span><b class="pos">'+tl(t.dep)+'</b></div><div><span>Toplam çekilen</span><b class="neg">'+tl(t.wd)+'</b></div>'}
 function renderWPend(){const p=wreqs.filter(r=>r.state==='bekliyor');const el=$('#wPend');if(!p.length){el.innerHTML='';return}
  const y=p.filter(r=>r.type==='yatir'),c=p.filter(r=>r.type==='cek');el.innerHTML='Moderatör onayı bekleyen: '+[y.length?'<b>'+tl(y.reduce((s,r)=>s+wAmt(r),0))+'</b> yatırma':'',c.length?'<b>'+tl(c.reduce((s,r)=>s+wAmt(r),0))+'</b> çekme':''].filter(Boolean).join(', ')}
 
