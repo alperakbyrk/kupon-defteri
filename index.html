@@ -357,8 +357,9 @@ td button{min-height:36px;font-size:13px;color:var(--mute)}
 .fcf span{display:block;font-size:12px;opacity:.85}.fcf b{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
 </style>
 <section class="wrap lbw" aria-labelledby="fdT">
- <div class="panel">
-  <div class="lbh"><h2 id="fdT">Arkadaşların kuponları</h2><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
+ <h2 id="fdT" class="kt"><button type="button" class="kb" id="fBtn" aria-expanded="false" aria-controls="fBody"><span>Arkadaşların kuponları</span><span class="kc" id="fCnt"></span><span class="kar" aria-hidden="true">Aç</span></button></h2>
+ <div class="panel" id="fBody" hidden>
+  <div class="lbh"><div class="tog" id="fdF"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="tuttu" aria-pressed="false">Tutanlar</button><button type="button" data-f="yatti" aria-pressed="false">Yatanlar</button></div></div>
   <div class="feed" id="feed"><p class="fine">Yükleniyor…</p></div>
   <p class="fine">Bugün ve dün oynanıp moderatörlerin sonuçlandırdığı kuponlar burada görünür; sonuçlanan kuponlar değiştirilemez. Daha eskileri için bir isme tıklayıp o kişinin profiline bakabilirsin.</p>
  </div>
@@ -580,6 +581,7 @@ function render(){
  for(const r of document.querySelectorAll('#list .krow'))if(keep[r.dataset.d])r.scrollLeft=keep[r.dataset.d];
 }
 const PER=5;
+$('#fBtn').onclick=()=>{const b=$('#fBody'),o=b.hidden;b.hidden=!o;$('#fBtn').setAttribute('aria-expanded',o);$('#fBtn .kar').textContent=o?'Kapat':'Aç'};
 $('#kBtn').onclick=()=>{const b=$('#kBody'),o=b.hidden;b.hidden=!o;$('#kBtn').setAttribute('aria-expanded',o);$('#kBtn .kar').textContent=o?'Kapat':'Aç';if(o)pgUpdate()};
 function pgStep(){const c=$('#cols');const f=c&&c.firstElementChild;return f?f.getBoundingClientRect().width+16:1}
 function pgUpdate(){const c=$('#cols'),i=$('#pgInfo');if(!c||!i)return;const n=c.children.length,st=pgStep(),vis=Math.max(1,Math.round((c.clientWidth+16)/st)),a=Math.min(n-1,Math.round(c.scrollLeft/st));const total=list_n();i.textContent=(a*PER+1)+'–'+Math.min(total,(a+vis)*PER)+' / '+total;$('#pgPrev').disabled=a<=0;$('#pgNext').disabled=a+vis>=n}
@@ -983,6 +985,7 @@ let feedItems=[];
 function renderFeed(){BADGES=computeBadges();const F=$('#feed');if(settledRows===null){F.innerHTML='<p class="fine">Yükleniyor…</p>';return}
  const yd=new Date();yd.setDate(yd.getDate()-1);const dOk=new Set([today(),ymd(yd)]);
  feedItems=settledRows.filter(r=>['tuttu','yatti','iade'].includes(r.status)&&Array.isArray(r.matches)&&dOk.has(String(r.date||''))).map(r=>({...r,key:r.id,t:tMs(r.settledAt)||Date.now()})).sort((a,c)=>c.t-a.t);
+ {const t=feedItems.filter(r=>r.status==='tuttu').length,y=feedItems.filter(r=>r.status==='yatti').length;$('#fCnt').textContent=feedItems.length?'Bugün ve dün: '+feedItems.length+' kupon · '+t+' tuttu, '+y+' yattı':'Bugün ve dün sonuçlanan kupon yok'}
  const rows=feedItems.filter(r=>fdF==='all'||r.status===fdF).slice(0,60);const sl=F.scrollLeft;
  if(!rows.length){F.innerHTML='<p class="fine">'+(feedItems.length?'Bu filtrede kupon yok.':'Bugün ve dün oynanıp sonuçlanan kupon yok.')+'</p>';return}
  F.innerHTML=rows.map(r=>cardHtml(r)).join('');F.scrollLeft=sl}
